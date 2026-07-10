@@ -1,0 +1,6 @@
+- [x] Swap urutan minigame: Engklek <-> SOS
+- [x] Perbaiki state transition setelah dialog NPC: dari MINIGAME_2_ENGKLEK menjadi MINIGAME_2_SOS
+- [x] Tukar handler start untuk state MINIGAME_2_ENGKLEK dan MINIGAME_3_SOS
+- [x] Update teks hint/toast dan prompt interaksi meja lorong agar sesuai (Engklek atau SOS)
+- [x] Benahi bug kecil yang terdampak (cleanup/interval bila perlu)
+- [x] Jalankan `npm run dev` dan tes alur lengkap dari awal sampai minimal selesai minigame pertama setelah swap

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fall in Love</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #0a0a12;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: white;
+    }
+
+    #app { width: 100%; height: 100%; }
+
+    /* ── LAYAR JUDUL ── */
+    #title-screen {
+      position: fixed; inset: 0; z-index: 500;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: linear-gradient(160deg, #0a0a1a 0%, #1a0a2a 100%);
+    }
+    #title-screen h1 {
+      font-size: clamp(2.4rem, 6vw, 4.2rem);
+      font-weight: 800;
+      background: linear-gradient(135deg, #ff79c6, #bd93f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+      text-shadow: none;
+    }
+    #title-screen .subtitle {
+      font-size: 1rem; color: #8b92a6; margin-bottom: 48px; letter-spacing: 1px;
+    }
+    #title-screen .menu-btn {
+      padding: 14px 44px; font-size: 1.05rem; font-weight: 700;
+      border-radius: 50px; cursor: pointer; border: none;
+      background: linear-gradient(135deg, #ff79c6, #bd93f9);
+      color: #0a0a1a; margin: 8px;
+      transition: transform .15s, box-shadow .15s;
+      letter-spacing: .5px;
+    }
+    #title-screen .menu-btn:hover { transform: scale(1.06); box-shadow: 0 0 22px #ff79c660; }
+    #title-screen .menu-btn.secondary {
+      background: transparent; color: #8b92a6;
+      border: 2px solid #3a3a5a;
+    }
+    #title-screen .menu-btn.secondary:hover { border-color: #ff79c6; color: #ff79c6; }
+    #title-screen .credits { margin-top: 48px; font-size: 0.75rem; color: #44445a; }
+    .particle {
+      position: absolute; border-radius: 50%;
+      background: radial-gradient(circle, #ff79c6 0%, transparent 70%);
+      animation: float linear infinite; pointer-events: none;
+    }
+    @keyframes float {
+      0%   { transform: translateY(110vh) scale(0); opacity: 0; }
+      10%  { opacity: .25; }
+      90%  { opacity: .1; }
+      100% { transform: translateY(-10vh) scale(1.2); opacity: 0; }
+    }
+
+    /* ── LAYAR LOADING ── */
+    #loading-screen {
+      position: fixed; inset: 0; z-index: 490;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #0a0a12;
+    }
+    #loading-bar-wrap {
+      width: 280px; height: 6px;
+      background: #1a1a2e; border-radius: 99px; overflow: hidden;
+      margin-top: 24px;
+    }
+    #loading-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #ff79c6, #bd93f9);
+      border-radius: 99px; transition: width .25s;
+    }
+    #loading-tip { margin-top: 18px; font-size: .8rem; color: #44445a; }
+
+    /* ── CUTSCENE INTRO ── */
+    #cutscene {
+      position: fixed; inset: 0; z-index: 480;
+      display: none; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #000; padding: 0 10%;
+    }
+    #cutscene-text {
+      font-size: clamp(1rem, 2.5vw, 1.35rem);
+      color: #ddd; line-height: 2; text-align: center;
+      max-width: 680px; opacity: 0; transition: opacity 1s;
+    }
+    #cutscene-skip {
+      position: absolute; bottom: 40px; right: 50px;
+      font-size: .8rem; color: #44445a; cursor: pointer;
+      transition: color .2s;
+    }
+    #cutscene-skip:hover { color: #ff79c6; }
+
+    /* ── OVERLAY POINTER LOCK ── */
+    #overlay {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,.6); cursor: pointer; user-select: none;
+    }
+    #overlay.hidden { display: none; }
+    #overlay-inner { text-align: center; }
+    #overlay-inner h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    #overlay-inner p  { font-size: .85rem; color: #8b92a6; }
+
+    /* ── CROSSHAIR ── */
+    #crosshair {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 5;
+      width: 20px; height: 20px;
+    }
+    #crosshair::before, #crosshair::after {
+      content: ''; position: absolute;
+      background: rgba(255,255,255,.6);
+      border-radius: 2px;
+    }
+    #crosshair::before { width: 2px; height: 14px; top: 3px; left: 9px; }
+    #crosshair::after  { width: 14px; height: 2px; top: 9px; left: 3px; }
+
+    /* ── KONTROL HINT ── */
+    #controls-hint {
+      position: fixed; bottom: 18px; left: 50%;
+      transform: translateX(-50%);
+      font-size: .72rem; color: #33334a;
+      pointer-events: none; letter-spacing: .5px;
+    }
+
+    /* ── NOTIFIKASI TOAST ── */
+    #toast {
+      position: fixed; bottom: 80px; left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(20,20,30,.95); border: 1px solid #5a5a7a;
+      border-radius: 8px; padding: 10px 22px;
+      font-size: .9rem; color: #ff79c6;
+      opacity: 0; transition: opacity .3s, transform .3s;
+      pointer-events: none; z-index: 50;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+  </style>
+</head>
+<body>
+
+<!-- Partikel latar judul -->
+<div id="title-screen">
+  <div id="particles"></div>
+  <h1>Fall in Love</h1>
+  <p class="subtitle">Sebuah game petualangan romantis • 2026</p>
+  <button class="menu-btn" id="btn-start">▶ Mulai Petualangan</button>
+  <button class="menu-btn secondary" id="btn-controls">🎮 Kontrol</button>
+  <div class="credits">
+    Dibuat dengan Three.js + @pixiv/three-vrm &nbsp;·&nbsp;
+    Proyek Game 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul
+  </div>
+</div>
+
+<!-- Loading -->
+<div id="loading-screen">
+  <p style="color:#8b92a6;font-size:.9rem;">Memuat dunia...</p>
+  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+  <p id="loading-tip">Tip: Tekan E untuk berinteraksi dengan objek dan karakter</p>
+</div>
+
+<!-- Cutscene intro -->
+<div id="cutscene">
+  <div id="cutscene-text"></div>
+  <div id="cutscene-skip">[ Tekan spasi untuk lewati ]</div>
+</div>
+
+<!-- Canvas game -->
+<div id="app"></div>
+
+<!-- Pointer lock overlay -->
+<div id="overlay" class="hidden">
+  <div id="overlay-inner">
+    <h2>Klik untuk melanjutkan</h2>
+    <p>WASD · gerak &nbsp;|&nbsp; Mouse · pandangan &nbsp;|&nbsp; E · interaksi &nbsp;|&nbsp; ESC · keluar</p>
+  </div>
+</div>
+
+<!-- Crosshair -->
+<div id="crosshair"></div>
+
+<!-- Hint kontrol bawah -->
+<div id="controls-hint">WASD bergerak &nbsp;·&nbsp; E interaksi &nbsp;·&nbsp; ESC keluar kontrol</div>
+
+
+<script>
+// ── Partikel latar ──
+const pContainer = document.getElementById('particles');
+for (let i = 0; i < 18; i++) {
+  const p = document.createElement('div');
+  p.className = 'particle';
+  const size = 4 + Math.random() * 8;
+  p.style.cssText = `
+    width:${size}px; height:${size}px;
+    left:${Math.random()*100}%;
+    animation-duration:${8+Math.random()*14}s;
+    animation-delay:${Math.random()*10}s;
+    opacity:.15;
+  `;
+  pContainer.appendChild(p);
+}
+
+// ── Tombol kontrol ──
+document.getElementById('btn-controls').addEventListener('click', () => {
+  alert('WASD / Arrow Keys — Bergerak\nMouse — Lihat sekitar\nE — Interaksi / Buka pintu / Ngobrol\nESC — Keluar dari mode kontrol\n\nSelama Minigame Labirin: Arrow Keys atau WASD untuk bergerak di maze');
+});
+
+// ── Mulai game ──
+document.getElementById('btn-start').addEventListener('click', () => {
+  const titleScreen   = document.getElementById('title-screen');
+  const loadingScreen = document.getElementById('loading-screen');
+  const cutscene      = document.getElementById('cutscene');
+
+  titleScreen.style.opacity = '0';
+  titleScreen.style.transition = 'opacity .6s';
+  setTimeout(() => {
+    titleScreen.style.display = 'none';
+    loadingScreen.style.display = 'flex';
+
+    // Simulasikan progress loading
+    let pct = 0;
+    const bar = document.getElementById('loading-bar');
+    const tips = [
+      'Tip: Tekan E untuk berinteraksi dengan objek dan karakter',
+      'Tip: Buka pintu belakang kelas untuk masuk ke lorong sekolah',
+      'Tip: Perhatikan benda bercahaya — mungkin ada sesuatu yang tersembunyi',
+      'Tip: Poin afeksi menentukan ending yang kamu dapatkan',
+    ];
+    let ti = 0;
+    const tipEl = document.getElementById('loading-tip');
+    const tipInterval = setInterval(() => { tipEl.textContent = tips[ti++ % tips.length]; }, 1800);
+
+    const interval = setInterval(() => {
+      pct += Math.random() * 18 + 4;
+      if (pct >= 100) {
+        pct = 100; bar.style.width = '100%';
+        clearInterval(interval); clearInterval(tipInterval);
+        setTimeout(() => {
+          loadingScreen.style.display = 'none';
+          // Putar cutscene intro
+          playCutscene(() => {
+            document.getElementById('overlay').classList.remove('hidden');
+          });
+        }, 400);
+      } else { bar.style.width = pct + '%'; }
+    }, 160);
+  }, 650);
+});
+
+// ── Cutscene teks naratif ──
+function playCutscene(onDone) {
+  const el     = document.getElementById('cutscene');
+  const textEl = document.getElementById('cutscene-text');
+  const skipEl = document.getElementById('cutscene-skip');
+  el.style.display = 'flex';
+
+  const lines = [
+    'Di sebuah malam yang biasa...',
+    'Kamu menyalakan ponsel dan membuka game favoritmu —',
+    '❝ Fall in Love ❞',
+    'Sebuah game dating-sim sederhana yang kamu mainkan tiap malam.',
+    'Tapi malam ini terasa berbeda...',
+    'Layar menyala terang, lalu...',
+    'Kamu terbangun. Di sebuah ruang kelas yang tak asing.',
+    '"...Hei. Akhirnya kamu datang juga."',
+    'Suara itu datang dari bangku di sudut ruangan.',
+  ];
+
+  let i = 0;
+  let done = false;
+
+  function showLine() {
+    if (done) return;
+    if (i >= lines.length) { finish(); return; }
+    textEl.style.opacity = '0';
+    setTimeout(() => {
+      textEl.textContent = lines[i++];
+      textEl.style.opacity = '1';
+      setTimeout(showLine, 2600);
+    }, 500);
+  }
+
+  function finish() {
+    if (done) return;
+    done = true;
+    el.style.opacity = '0';
+    el.style.transition = 'opacity .8s';
+    setTimeout(() => { el.style.display = 'none'; onDone(); }, 800);
+  }
+
+  skipEl.addEventListener('click', finish);
+  document.addEventListener('keydown', function skipKey(e) {
+    if (e.code === 'Space') { document.removeEventListener('keydown', skipKey); finish(); }
+  });
+
+  showLine();
+}
+</script>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

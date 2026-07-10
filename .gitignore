@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Env & local config
+.env
+.env.local
+
+# Editor/OS junk
+.DS_Store
+.vscode/
+*.log
