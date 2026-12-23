@@ -2,8 +2,26 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Fall in Love</title>
+  <script>
+    // Bahasa dibaca sekali sebelum halaman tampil (Pengaturan → Bahasa, atau URL ?lang=en)
+    (function () {
+      var lang = 'id';
+      try {
+        var q = new URLSearchParams(location.search).get('lang');
+        if (q === 'en' || q === 'id') lang = q;
+        else {
+          var d = JSON.parse(localStorage.getItem('surat-dari-m.save.v1') || 'null');
+          if (d && d.settings && d.settings.lang === 'en') lang = 'en';
+        }
+      } catch (e) { /* abaikan */ }
+      window.__LANG = lang;
+      document.documentElement.lang = lang;
+      window.T = function (id, en) { return lang === 'en' ? en : id; };
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -41,7 +59,7 @@
       padding: 14px 44px; font-size: 1.05rem; font-weight: 700;
       border-radius: 50px; cursor: pointer; border: none;
       background: linear-gradient(135deg, #ff79c6, #bd93f9);
-      color: #0a0a1a; margin: 8px;
+      color: #0a0a1a; margin: 8px; font-family: inherit;
       transition: transform .15s, box-shadow .15s;
       letter-spacing: .5px;
     }
@@ -51,7 +69,29 @@
       border: 2px solid #3a3a5a;
     }
     #title-screen .menu-btn.secondary:hover { border-color: #ff79c6; color: #ff79c6; }
-    #title-screen .credits { margin-top: 48px; font-size: 0.75rem; color: #44445a; }
+    #title-screen .menu-btn small {
+      display: block; font-size: .7rem; font-weight: 600; letter-spacing: 1px; opacity: .75; margin-top: 2px;
+    }
+    #title-screen .menu-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    #title-screen .menu-btn.small { padding: 10px 22px; font-size: .88rem; }
+    #title-screen .ngplus { margin-top: 18px; font-size: .8rem; color: #bd93f9; letter-spacing: .5px; }
+    /* Setelah True End: "Lepaskan" = fajar yang tenang, "Tetap" = senja yang berhenti */
+    body.title-released #title-screen { background: linear-gradient(170deg, #0c1624 0%, #22344c 55%, #6b5a52 100%); }
+    body.title-released #title-screen h1 { background: linear-gradient(135deg, #8be9fd, #f1e3b0); -webkit-background-clip: text; background-clip: text; }
+    body.title-released #title-screen .ngplus { color: #8be9fd; }
+    body.title-stay #title-screen { background: linear-gradient(160deg, #160a10 0%, #3a1a24 60%, #5a2e1c 100%); }
+    body.title-stay #title-screen h1 { background: linear-gradient(135deg, #f1c27d, #ff79c6); -webkit-background-clip: text; background-clip: text; }
+    body.title-stay #title-screen .ngplus { color: #f1c27d; }
+    #title-screen .credits { margin-top: 40px; font-size: 0.75rem; color: #44445a; }
+    #title-screen .menu-btn.mg { padding: 10px 26px; font-size: .9rem; margin-top: 2px; }
+    @media (max-height: 520px) {
+      #title-screen { justify-content: flex-start; padding-top: 14px; overflow-y: auto; }
+      #title-screen .subtitle { margin-bottom: 12px; }
+      #title-screen .menu-btn { margin: 4px; padding: 10px 32px; }
+      #title-screen .credits { margin-top: 12px; }
+    }
+    /* Baris khusus mouse/keyboard vs layar sentuh (kelas html.touch dari src/device.js) */
+    html.touch .only-mouse, html:not(.touch) .only-touch { display: none !important; }
     .particle {
       position: absolute; border-radius: 50%;
       background: radial-gradient(circle, #ff79c6 0%, transparent 70%);
@@ -82,6 +122,7 @@
       border-radius: 99px; transition: width .25s;
     }
     #loading-tip { margin-top: 18px; font-size: .8rem; color: #44445a; }
+    #loading-pct { margin-top: 10px; font: 600 .82rem ui-monospace, Consolas, monospace; color: #ff9ad5; letter-spacing: 1px; }
 
     /* ── CUTSCENE INTRO ── */
     #cutscene {
@@ -102,16 +143,45 @@
     }
     #cutscene-skip:hover { color: #ff79c6; }
 
-    /* ── OVERLAY POINTER LOCK ── */
+    /* ── MENU JEDA / KLIK UNTUK MULAI ── */
     #overlay {
-      position: fixed; inset: 0; z-index: 10;
+      position: fixed; inset: 0; z-index: 300;
       display: flex; align-items: center; justify-content: center;
-      background: rgba(0,0,0,.6); cursor: pointer; user-select: none;
+      background: rgba(6,6,14,.62); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+      user-select: none; animation: ovIn .2s ease;
     }
+    @keyframes ovIn { from { opacity: 0; } to { opacity: 1; } }
     #overlay.hidden { display: none; }
-    #overlay-inner { text-align: center; }
-    #overlay-inner h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
-    #overlay-inner p  { font-size: .85rem; color: #8b92a6; }
+    #overlay-inner {
+      text-align: center; width: min(380px, calc(100vw - 32px)); padding: 30px 30px 24px;
+      background: linear-gradient(180deg, rgba(24,22,38,.97), rgba(14,13,24,.97));
+      border: 1px solid rgba(255,255,255,.08); border-radius: 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
+    }
+    #overlay .ov-kicker { font-size: .62rem; letter-spacing: 4px; text-transform: uppercase; color: #6c6a86; margin-bottom: 8px; }
+    #overlay h2 { font-size: 1.5rem; font-weight: 300; letter-spacing: 3px; color: #f1eff9; margin-bottom: 8px; }
+    #overlay .ov-sub { font-size: .78rem; color: #a9a7c4; line-height: 1.6; min-height: 1.2em; margin-bottom: 20px; }
+    #overlay .ov-buttons { display: flex; flex-direction: column; gap: 8px; }
+    #overlay .ov-btn {
+      font: inherit; font-size: .92rem; font-weight: 600; letter-spacing: .5px; cursor: pointer;
+      padding: 11px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.04); color: #d8d6e8; text-align: left;
+      transition: border-color .15s, color .15s, background .15s, transform .15s;
+    }
+    #overlay .ov-btn:hover { border-color: #ff79c6; color: #ff9ad5; background: rgba(255,121,198,.06); transform: translateX(2px); }
+    #overlay .ov-btn.primary {
+      background: linear-gradient(135deg, #ff79c6, #bd93f9); color: #140a18; border: 0; text-align: center;
+    }
+    #overlay .ov-btn.primary:hover { color: #140a18; filter: brightness(1.08); transform: none; }
+    #overlay .ov-btn.danger:hover { border-color: #ff5577; color: #ff7a93; background: rgba(255,85,119,.06); }
+    #overlay .ov-keys { margin-top: 18px; font-size: .7rem; color: #6c6a86; letter-spacing: .4px; line-height: 1.7; }
+    #overlay.start .ov-btn:not(.primary) { display: none; }
+    #overlay.start .ov-kicker { display: none; }
+    html.touch #overlay .ov-keys { display: none; }
+    @media (max-height: 520px) {
+      #overlay-inner { padding: 16px 20px; max-height: calc(100vh - 16px); overflow-y: auto; }
+      #overlay .ov-btn { padding: 8px 14px; }
+    }
 
     /* ── CROSSHAIR ── */
     #crosshair {
@@ -119,7 +189,11 @@
       transform: translate(-50%, -50%);
       pointer-events: none; z-index: 5;
       width: 20px; height: 20px;
+      transition: opacity .2s;
     }
+    /* Crosshair hanya saat mouse terkunci (bukan saat menu, dialog, atau adegan sinematik) */
+    body:not(.pl-locked) #crosshair { opacity: 0; }
+    body.view-tp #crosshair { opacity: 0; }
     #crosshair::before, #crosshair::after {
       content: ''; position: absolute;
       background: rgba(255,255,255,.6);
@@ -130,25 +204,36 @@
 
     /* ── KONTROL HINT ── */
     #controls-hint {
-      position: fixed; bottom: 18px; left: 50%;
-      transform: translateX(-50%);
-      font-size: .72rem; color: #33334a;
+      position: fixed; bottom: 18px; left: 20px;
+      font-size: .72rem; color: #6a6a8a;
       pointer-events: none; letter-spacing: .5px;
+      text-shadow: 0 1px 3px rgba(0,0,0,.8);
     }
 
-    /* ── NOTIFIKASI TOAST ── */
-    #toast {
-      position: fixed; bottom: 80px; left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: rgba(20,20,30,.95); border: 1px solid #5a5a7a;
-      border-radius: 8px; padding: 10px 22px;
-      font-size: .9rem; color: #ff79c6;
-      opacity: 0; transition: opacity .3s, transform .3s;
-      pointer-events: none; z-index: 50;
+    /* ── MODAL KONTROL ── */
+    #controls-modal {
+      position: fixed; inset: 0; z-index: 600;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(5,5,12,.75);
     }
-    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #controls-modal.show { display: flex; }
+    #controls-modal .box {
+      background: #12121f; border: 1px solid #2e2e4a; border-radius: 16px;
+      padding: 28px 34px; min-width: 320px; max-width: 90vw; max-height: calc(100vh - 24px); overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    }
+    #controls-modal h3 { color: #ff79c6; margin-bottom: 16px; letter-spacing: 1px; }
+    #controls-modal table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    #controls-modal td { padding: 6px 4px; color: #c8c8dc; }
+    #controls-modal td:first-child { color: #ff79c6; font-family: monospace; white-space: nowrap; padding-right: 18px; }
+    #controls-modal .close {
+      margin-top: 20px; width: 100%; padding: 10px; border-radius: 30px; border: none;
+      background: linear-gradient(135deg, #ff79c6, #bd93f9); color: #0a0a1a;
+      font-weight: 700; cursor: pointer;
+    }
 
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+    #controls-modal .group td { padding-top: 12px; color: #6c6a86; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; font-family: inherit; }
   </style>
 </head>
 <body>
@@ -157,36 +242,60 @@
 <div id="title-screen">
   <div id="particles"></div>
   <h1>Fall in Love</h1>
-  <p class="subtitle">Sebuah game petualangan romantis • 2026</p>
+  <p class="subtitle" data-en="A romantic adventure game • 2026">Sebuah game petualangan romantis • 2026</p>
+  <button class="menu-btn" id="btn-continue" style="display:none"><span data-en="▶ Continue">▶ Lanjutkan</span><small></small></button>
   <button class="menu-btn" id="btn-start">▶ Mulai Petualangan</button>
-  <button class="menu-btn secondary" id="btn-controls">🎮 Kontrol</button>
-  <div class="credits">
+  <button class="menu-btn secondary mg" id="btn-chapters" style="display:none" data-en="📖 Chapter Select">📖 Pilih Babak</button>
+  <button class="menu-btn secondary mg" id="btn-freeroam" style="display:none" data-en="🌳 Afternoon Stroll">🌳 Jalan-jalan Sore</button>
+  <button class="menu-btn secondary mg" id="btn-minigame" data-en="🎯 Minigame Mode">🎯 Mode Minigame</button>
+  <div class="menu-row">
+    <button class="menu-btn secondary small" id="btn-gallery" data-en="🏆 Gallery">🏆 Galeri</button>
+    <button class="menu-btn secondary small" id="btn-settings" data-en="⚙ Settings">⚙ Pengaturan</button>
+    <button class="menu-btn secondary small" id="btn-controls" data-en="🎮 Controls">🎮 Kontrol</button>
+  </div>
+  <p class="ngplus" id="ngplus-note" style="display:none"></p>
+  <div class="credits" data-en="Made with Three.js + @pixiv/three-vrm &nbsp;·&nbsp; Game Project 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul<br>Characters: VRoid Studio sample avatars (AvatarSample) © pixiv VRoid Project &nbsp;·&nbsp; Footsteps: Kenney (CC0)">
     Dibuat dengan Three.js + @pixiv/three-vrm &nbsp;·&nbsp;
-    Proyek Game 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul
+    Proyek Game 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul<br>
+    Karakter: avatar sampel VRoid Studio (AvatarSample) © pixiv VRoid Project &nbsp;·&nbsp; Langkah kaki: Kenney (CC0)
   </div>
 </div>
 
 <!-- Loading -->
 <div id="loading-screen">
-  <p style="color:#8b92a6;font-size:.9rem;">Memuat dunia...</p>
-  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
-  <p id="loading-tip">Tip: Tekan E untuk berinteraksi dengan objek dan karakter</p>
+  <p style="color:#8b92a6;font-size:.9rem;" data-en="Loading the world...">Memuat dunia...</p>
+  <div id="loading-bar-wrap"><div id="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div></div>
+  <p id="loading-pct">0%</p>
+  <p id="loading-tip"></p>
 </div>
 
 <!-- Cutscene intro -->
 <div id="cutscene">
   <div id="cutscene-text"></div>
-  <div id="cutscene-skip">[ Tekan spasi untuk lewati ]</div>
+  <div id="cutscene-skip"></div>
 </div>
 
 <!-- Canvas game -->
 <div id="app"></div>
 
-<!-- Pointer lock overlay -->
+<!-- Menu jeda (ESC) / "klik untuk mulai" — diatur oleh src/menu.js -->
 <div id="overlay" class="hidden">
-  <div id="overlay-inner">
-    <h2>Klik untuk melanjutkan</h2>
-    <p>WASD · gerak &nbsp;|&nbsp; Mouse · pandangan &nbsp;|&nbsp; E · interaksi &nbsp;|&nbsp; ESC · keluar</p>
+  <div id="overlay-inner" role="dialog" aria-modal="true" aria-labelledby="ov-title">
+    <p class="ov-kicker" data-en="Letter from M">Surat dari M</p>
+    <h2 id="ov-title">Jeda</h2>
+    <p class="ov-sub" id="ov-sub"></p>
+    <div class="ov-buttons">
+      <button class="ov-btn primary" data-ov="resume" data-en="▶ Resume">▶ Lanjutkan</button>
+      <button class="ov-btn" data-ov="log" data-en="☰ Dialogue Log">☰ Riwayat Dialog</button>
+      <button class="ov-btn" data-ov="diary" data-en="📔 Diary">📔 Buku Harian</button>
+      <button class="ov-btn" data-ov="map" data-en="🗺 School Map">🗺 Denah Sekolah</button>
+      <button class="ov-btn" data-ov="photo" data-en="📷 Photo Mode">📷 Mode Foto</button>
+      <button class="ov-btn" data-ov="settings" data-en="⚙ Settings">⚙ Pengaturan</button>
+      <button class="ov-btn" data-ov="gallery" data-en="🏆 Gallery &amp; Achievements">🏆 Galeri &amp; Pencapaian</button>
+      <button class="ov-btn" data-ov="controls" data-en="🎮 Controls">🎮 Kontrol</button>
+      <button class="ov-btn danger" data-ov="title" data-en="⏏ Back to Title">⏏ Kembali ke Judul</button>
+    </div>
+    <p class="ov-keys" data-en="WASD walk · hold Shift to run · E interact · V camera · L log · J diary · P photo · ESC pause">WASD jalan · tahan Shift lari · E interaksi · V kamera · L riwayat · J buku harian · P foto · ESC jeda</p>
   </div>
 </div>
 
@@ -194,10 +303,60 @@
 <div id="crosshair"></div>
 
 <!-- Hint kontrol bawah -->
-<div id="controls-hint">WASD bergerak &nbsp;·&nbsp; E interaksi &nbsp;·&nbsp; ESC keluar kontrol</div>
+<div id="controls-hint" data-en="WASD walk &nbsp;·&nbsp; hold Shift to run &nbsp;·&nbsp; E interact &nbsp;·&nbsp; V camera &nbsp;·&nbsp; L dialogue log &nbsp;·&nbsp; ESC pause menu">WASD jalan &nbsp;·&nbsp; tahan Shift lari &nbsp;·&nbsp; E interaksi &nbsp;·&nbsp; V kamera &nbsp;·&nbsp; L riwayat dialog &nbsp;·&nbsp; ESC menu jeda</div>
+
+<!-- Modal daftar kontrol (pengganti alert()) -->
+<div id="controls-modal">
+  <div class="box">
+    <h3 data-en="🎮 Controls">🎮 Kontrol</h3>
+    <table>
+      <tr class="group only-mouse"><td colspan="2" data-en="Exploring">Menjelajah</td></tr>
+      <tr class="only-mouse"><td>W A S D / ← ↑ → ↓</td><td data-en="Walk (same pace as Mika)">Jalan (sama cepat dengan langkah Mika)</td></tr>
+      <tr class="only-mouse"><td data-en="Hold Shift">Tahan Shift</td><td data-en="Run">Lari</td></tr>
+      <tr class="only-mouse"><td>Mouse</td><td data-en="Look around">Lihat sekitar</td></tr>
+      <tr class="only-mouse"><td>V</td><td data-en="Switch camera: first person ⇄ third person (see Cuking)">Ganti kamera: orang pertama ⇄ orang ketiga (lihat Cuking)</td></tr>
+      <tr class="only-mouse"><td>E</td><td data-en="Interact · open doors · pick things up · talk">Interaksi · buka pintu · ambil barang · ngobrol</td></tr>
+      <tr class="only-mouse"><td>L / Tab</td><td data-en="Dialogue log (re-read every conversation)">Riwayat dialog (baca ulang semua percakapan)</td></tr>
+      <tr class="only-mouse"><td>J</td><td data-en="Diary — padlock clues, memories, duty tasks, the &quot;Who is M?&quot; board">Buku harian — petunjuk gembok, kenangan, tugas piket, papan &quot;Siapa M?&quot;</td></tr>
+      <tr class="only-mouse"><td>H</td><td data-en="Phone — messages &amp; favours for friends">HP — pesan &amp; titipan teman</td></tr>
+      <tr class="only-mouse"><td>M</td><td data-en="School map — where you are, Mika &amp; the objective">Denah sekolah — posisimu, Mika &amp; tujuan</td></tr>
+      <tr class="only-mouse"><td>P</td><td data-en="Photo mode (Space shoot · 1–4 filter · F frame · Q/E zoom)">Mode foto (Spasi potret · 1–4 filter · F bingkai · Q/E zoom)</td></tr>
+      <tr class="only-mouse"><td>ESC</td><td data-en="Pause menu (resume, settings, back to title)">Menu jeda (lanjutkan, pengaturan, kembali ke judul)</td></tr>
+      <tr class="group only-touch"><td colspan="2" data-en="Touch screen">Layar sentuh</td></tr>
+      <tr class="only-touch"><td data-en="Left joystick">Joystick kiri</td><td data-en="Walk — push to the edge to run">Jalan — dorong sampai tepi untuk lari</td></tr>
+      <tr class="only-touch"><td data-en="Drag right side">Geser layar kanan</td><td data-en="Look around">Lihat sekitar</td></tr>
+      <tr class="only-touch"><td>✋</td><td data-en="Interact (glows when something is in reach)">Interaksi (menyala bila ada yang bisa disentuh)</td></tr>
+      <tr class="only-touch"><td>☰ / ⏸</td><td data-en="Dialogue log / pause menu">Riwayat dialog / menu jeda</td></tr>
+      <tr class="only-touch"><td>🎥</td><td data-en="Switch camera: first person ⇄ third person">Ganti kamera: orang pertama ⇄ orang ketiga</td></tr>
+      <tr class="group"><td colspan="2" data-en="Dialogue">Dialog</td></tr>
+      <tr class="only-mouse"><td data-en="E / Space / Enter">E / Spasi / Enter</td><td data-en="Next (or show the full text)">Lanjut (atau tampilkan teks penuh)</td></tr>
+      <tr class="only-mouse"><td>Q / Backspace</td><td data-en="Back to the previous line">Kembali ke baris sebelumnya</td></tr>
+      <tr class="only-mouse"><td>1 · 2 · 3</td><td data-en="Choose an answer">Pilih jawaban</td></tr>
+      <tr class="only-mouse"><td>A</td><td data-en="Auto mode (advance automatically)">Mode Auto (lanjut otomatis)</td></tr>
+      <tr class="only-mouse"><td>S</td><td data-en="Skip mode (skip text you have already read)">Mode Skip (lewati teks yang sudah pernah dibaca)</td></tr>
+      <tr class="only-touch"><td data-en="Tap the text">Ketuk teks</td><td data-en="Next (or show the full text)">Lanjut (atau tampilkan teks penuh)</td></tr>
+      <tr class="only-touch"><td data-en="Buttons">Tombol</td><td data-en="Back · Log · Auto · Skip">Kembali · Riwayat · Auto · Skip</td></tr>
+      <tr class="group only-mouse"><td colspan="2" data-en="Gamepad (detected automatically)">Gamepad (terdeteksi otomatis)</td></tr>
+      <tr class="only-mouse"><td data-en="Left stick · hold LT">Stik kiri · tahan LT</td><td data-en="Walk · run">Jalan · lari</td></tr>
+      <tr class="only-mouse"><td data-en="Right stick">Stik kanan</td><td data-en="Look around">Lihat sekitar</td></tr>
+      <tr class="only-mouse"><td>A · B</td><td data-en="Interact / next · back / close">Interaksi / lanjut · kembali / tutup</td></tr>
+      <tr class="only-mouse"><td>X · Y · Start</td><td data-en="Camera (or Auto in dialogue) · dialogue log · pause">Kamera (Auto saat dialog) · riwayat dialog · jeda</td></tr>
+      <tr class="only-mouse"><td data-en="D-pad">D-pad</td><td data-en="Move between buttons & answers in menus and minigames">Pindah antar-tombol & jawaban di menu dan minigame</td></tr>
+      <tr class="group"><td colspan="2">Minigame</td></tr>
+      <tr><td data-en="Maze">Labirin</td><td data-en="Arrow buttons, or WASD / arrow keys">Tombol panah di layar, atau WASD / panah</td></tr>
+    </table>
+    <button class="close" id="controls-close" data-en="Got it">Mengerti</button>
+  </div>
+</div>
 
 
 <script>
+// ── Bahasa: ganti teks statis yang punya atribut data-en ──
+if (window.__LANG === 'en') {
+  document.querySelectorAll('[data-en]').forEach(el => { el.innerHTML = el.getAttribute('data-en'); });
+  document.title = 'Fall in Love — Letter from M';
+}
+
 // ── Partikel latar ──
 const pContainer = document.getElementById('particles');
 for (let i = 0; i < 18; i++) {
@@ -215,12 +374,26 @@ for (let i = 0; i < 18; i++) {
 }
 
 // ── Tombol kontrol ──
-document.getElementById('btn-controls').addEventListener('click', () => {
-  alert('WASD / Arrow Keys — Bergerak\nMouse — Lihat sekitar\nE — Interaksi / Buka pintu / Ngobrol\nESC — Keluar dari mode kontrol\n\nSelama Minigame Labirin: Arrow Keys atau WASD untuk bergerak di maze');
-});
+const controlsModal = document.getElementById('controls-modal');
+document.getElementById('btn-controls').addEventListener('click', () => controlsModal.classList.add('show'));
+document.getElementById('controls-close').addEventListener('click', () => controlsModal.classList.remove('show'));
+controlsModal.addEventListener('click', e => { if (e.target === controlsModal) controlsModal.classList.remove('show'); });
 
 // ── Mulai game ──
-document.getElementById('btn-start').addEventListener('click', () => {
+// isContinue = true → "Lanjutkan" dari checkpoint: cutscene dilewati.
+let _startClicked = false;
+document.getElementById('btn-start').addEventListener('click', async () => {
+  if (_startClicked) return;
+  // src/menu.js meminta konfirmasi bila mulai baru akan menimpa checkpoint
+  const hooks = window.__titleHooks;
+  if (hooks && hooks.onStart && !(await hooks.onStart())) return;
+  beginGame(false);
+});
+
+function beginGame(isContinue) {
+  if (_startClicked) return; // cegah klik ganda memulai loading dua kali
+  _startClicked = true;
+  window.__continueRun = !!isContinue;
   const titleScreen   = document.getElementById('title-screen');
   const loadingScreen = document.getElementById('loading-screen');
   const cutscene      = document.getElementById('cutscene');
@@ -231,35 +404,66 @@ document.getElementById('btn-start').addEventListener('click', () => {
     titleScreen.style.display = 'none';
     loadingScreen.style.display = 'flex';
 
-    // Simulasikan progress loading
+    // Layar loading: bar + tip bergilir; persentasenya dihitung di bawah
     let pct = 0;
     const bar = document.getElementById('loading-bar');
+    const touch = document.documentElement.classList.contains('touch');
     const tips = [
-      'Tip: Tekan E untuk berinteraksi dengan objek dan karakter',
-      'Tip: Buka pintu belakang kelas untuk masuk ke lorong sekolah',
-      'Tip: Perhatikan benda bercahaya — mungkin ada sesuatu yang tersembunyi',
-      'Tip: Poin afeksi menentukan ending yang kamu dapatkan',
+      touch ? T('Tip: Ketuk tombol ✋ untuk berinteraksi dengan objek dan karakter', 'Tip: Tap the ✋ button to interact with objects and characters')
+            : T('Tip: Tekan E untuk berinteraksi dengan objek dan karakter', 'Tip: Press E to interact with objects and characters'),
+      T('Tip: Jawabanmu dalam dialog memengaruhi perasaan Mika — dan akhir cerita', 'Tip: Your answers affect how Mika feels — and how the story ends'),
+      touch ? T('Tip: Terlewat dialog? Ketuk ◀ Kembali, atau ☰ untuk membuka riwayat', 'Tip: Missed a line? Tap ◀ Back, or ☰ to open the log')
+            : T('Tip: Terlewat dialog? Tekan Q untuk kembali, atau L untuk membuka riwayat', 'Tip: Missed a line? Press Q to go back, or L to open the log'),
+      T('Tip: Ingat-ingat angka yang Mika sebutkan — suatu saat akan berguna', 'Tip: Remember the numbers Mika mentions — they will come in handy'),
+      T('Tip: Perhatikan pintu yang bercahaya — mungkin ada sesuatu yang tersembunyi', 'Tip: Watch for glowing doors — something may be hidden there'),
+      T('Tip: Ruang-ruang di lorong (termasuk kantin) menyimpan kenangan kecil untuk Mika', 'Tip: The rooms along the corridor (the canteen too) hold small memories for Mika'),
+      touch ? T('Tip: Dorong joystick sampai tepi untuk berlari', 'Tip: Push the joystick all the way to run')
+            : T('Tip: Tahan Shift untuk berlari — tanpa Shift kamu berjalan selangkah dengan Mika', 'Tip: Hold Shift to run — without it you walk in step with Mika'),
+      T('Tip: Jam terus berjalan — bel terakhir berbunyi pukul 15.00', 'Tip: The clock keeps ticking — the final bell rings at 3 PM'),
+      T('Tip: Progres tersimpan otomatis di awal setiap babak', 'Tip: Progress is saved automatically at the start of each chapter'),
     ];
     let ti = 0;
     const tipEl = document.getElementById('loading-tip');
+    tipEl.textContent = tips[ti++];
     const tipInterval = setInterval(() => { tipEl.textContent = tips[ti++ % tips.length]; }, 1800);
 
+    // Persentase mengikuti unduhan model Mika yang sebenarnya (window.__assetProgress
+    // dari src/npc.js). Tanpa info ukuran file, kembali ke simulasi yang ditahan di
+    // 90%. Batas tunggu 25 dtk — game tetap bisa dimulai tanpa model.
+    const pctEl = document.getElementById('loading-pct');
+    const loadStart = performance.now();
     const interval = setInterval(() => {
-      pct += Math.random() * 18 + 4;
+      const ready = window.__assetsLoaded === true || performance.now() - loadStart > 25000;
+      const real = window.__assetProgress;
+      let target;
+      if (ready) target = 100;
+      else if (typeof real === 'number') target = Math.min(96, 6 + real * 88); // sisa: compile shader
+      else target = 90;
+      pct = typeof real === 'number' || ready
+        ? Math.min(target, pct + Math.max(1.5, (target - pct) * 0.45))
+        : Math.min(pct + Math.random() * 18 + 4, target);
+      if (!ready && pct >= 88) tipEl.textContent = T('Menyiapkan karakter...', 'Preparing characters...');
+      const bytes = window.__assetBytes;
+      const mb = n => (n / 1048576).toFixed(1).replace('.', window.__LANG === 'en' ? '.' : ',');
+      pctEl.textContent = Math.floor(pct) + '%' + (bytes && !ready && bytes.loaded < bytes.total ? ` · ${mb(bytes.loaded)} / ${mb(bytes.total)} MB` : '');
+      bar.setAttribute('aria-valuenow', Math.floor(pct));
       if (pct >= 100) {
-        pct = 100; bar.style.width = '100%';
+        pct = 100; bar.style.width = '100%'; pctEl.textContent = '100%';
         clearInterval(interval); clearInterval(tipInterval);
         setTimeout(() => {
           loadingScreen.style.display = 'none';
-          // Putar cutscene intro
-          playCutscene(() => {
-            document.getElementById('overlay').classList.remove('hidden');
-          });
+          // Setelah cutscene, src/main.js menampilkan layar intro "Surat dari M"
+          const done = () => {
+            window.__cutsceneDone = true;
+            window.dispatchEvent(new Event('game:cutscene-done'));
+          };
+          if (isContinue) done(); else playCutscene(done);
         }, 400);
       } else { bar.style.width = pct + '%'; }
     }, 160);
   }, 650);
-});
+}
+window.__beginGame = beginGame;
 
 // ── Cutscene teks naratif ──
 function playCutscene(onDone) {
@@ -268,7 +472,20 @@ function playCutscene(onDone) {
   const skipEl = document.getElementById('cutscene-skip');
   el.style.display = 'flex';
 
-  const lines = [
+  skipEl.textContent = document.documentElement.classList.contains('touch')
+    ? T('[ Ketuk di sini untuk lewati ]', '[ Tap here to skip ]')
+    : T('[ Tekan spasi untuk lewati ]', '[ Press space to skip ]');
+  const lines = window.__LANG === 'en' ? [
+    'On an ordinary night...',
+    'You turn on your phone and open your favorite game —',
+    '❝ Fall in Love ❞',
+    'A simple dating sim you play every night.',
+    'But tonight feels different...',
+    'The screen flares bright, and then...',
+    'You wake up. In a classroom that feels strangely familiar.',
+    'On your desk lies a folded note.',
+    'On the outside, a single letter: M.',
+  ] : [
     'Di sebuah malam yang biasa...',
     'Kamu menyalakan ponsel dan membuka game favoritmu —',
     '❝ Fall in Love ❞',
@@ -276,8 +493,8 @@ function playCutscene(onDone) {
     'Tapi malam ini terasa berbeda...',
     'Layar menyala terang, lalu...',
     'Kamu terbangun. Di sebuah ruang kelas yang tak asing.',
-    '"...Hei. Akhirnya kamu datang juga."',
-    'Suara itu datang dari bangku di sudut ruangan.',
+    'Di atas mejamu ada selembar catatan terlipat.',
+    'Di luarnya hanya tertulis satu huruf: M.',
   ];
 
   let i = 0;
@@ -297,15 +514,17 @@ function playCutscene(onDone) {
   function finish() {
     if (done) return;
     done = true;
+    document.removeEventListener('keydown', skipKey);
     el.style.opacity = '0';
     el.style.transition = 'opacity .8s';
     setTimeout(() => { el.style.display = 'none'; onDone(); }, 800);
   }
 
+  function skipKey(e) {
+    if (e.code === 'Space') { e.preventDefault(); finish(); }
+  }
   skipEl.addEventListener('click', finish);
-  document.addEventListener('keydown', function skipKey(e) {
-    if (e.code === 'Space') { document.removeEventListener('keydown', skipKey); finish(); }
-  });
+  document.addEventListener('keydown', skipKey);
 
   showLine();
 }

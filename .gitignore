@@ -12,3 +12,5 @@ dist/
 .DS_Store
 .vscode/
 *.log
+# Screenshot hasil tes (SHOTS=1 npm test)
+tests/screenshots/

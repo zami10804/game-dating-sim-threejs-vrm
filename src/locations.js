@@ -1,5 +1,9 @@
-// src/locations.js — Lokasi Tambahan: Kantin, Lapangan, Lorong Gedung Tua
+// src/locations.js — Lokasi Tambahan
+// Taman belakang (createField + createSunsetSky) dipakai untuk Epilog.
+// Kantin (createCanteen) ada di balik pintu ke-5 lorong — tempat kenangan ke-4.
+// Lorong Gedung Tua & tangga belum dipakai (cadangan pengembangan).
 import * as THREE from 'three';
+import { createWindow, createWallClock, createSunBeams } from './scenery.js';
 
 function box(w, h, d, mat, x, y, z) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -10,132 +14,328 @@ function box(w, h, d, mat, x, y, z) {
 }
 
 // ───────────────────────────────────────────────────────────────
-// KANTIN  —  dunia koordinat: Z di sekitar 50–70, X = 0 (terhubung
-// lewat pintu di ujung lorong utama z=27 → tangga → z=50)
+// KANTIN  —  di balik pintu ke-5 lorong (dinding kanan, z = 39).
+// Dibangun dalam koordinat DUNIA. Sisi barat ruangan = dinding kanan lorong
+// (x = -1.7) yang sudah punya lubang pintu. Lampu TIDAK ada di sini: dibuat
+// world.js sejak awal (intensitas 0) supaya jumlah lampu tidak berubah.
 // ───────────────────────────────────────────────────────────────
-export const CANTEEN = { centerX: 0, centerZ: 60, width: 18, depth: 16, height: 3.0 };
+// Ujung timur kantin rata dengan deret kelas timur (x 8.45), ujung utaranya rata dengan
+// ujung lorong (z 46) → gedung berbentuk satu persegi panjang (lihat floorplan.js).
+export const CANTEEN = { xMin: -1.625, xMax: 8.45, zMin: 35.45, zMax: 46.0, height: 3.2, doorZ: 39 };
+export const CANTEEN_LIGHTS = [[1.4, 40.6], [6.2, 40.6]];             // posisi lampu (x, z)
+/** Jendela dinding timur kantin (z) — satu-satunya dinding kantin yang menghadap ke luar gedung. */
+export const CANTEEN_WINDOW_Z = [38.4, 42.6];
+export const CANTEEN_MEMORY_POS = new THREE.Vector3(3.95, 0.785, 41.55); // kupon di atas meja
+const CANTEEN_TABLES = [[1.2, 38.6], [3.9, 38.6], [6.6, 38.6], [1.2, 41.9], [3.9, 41.9], [6.6, 41.9]];
 
-export function createCanteen() {
-  const g  = new THREE.Group();
-  const W  = CANTEEN.width, D = CANTEEN.depth, H = CANTEEN.height;
-  const hw = W / 2, hd = D / 2;
-  const cZ = CANTEEN.centerZ;
+function canvasTex(w, h, draw) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-  const fMat  = new THREE.MeshStandardMaterial({ color: 0x6b9a7a, roughness: 0.8 });
-  const wMat  = new THREE.MeshStandardMaterial({ color: 0xf0e8d8, roughness: 0.9 });
-  const cMat  = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 1.0 });
-  const tMat  = new THREE.MeshStandardMaterial({ color: 0xc8a86b, roughness: 0.6 });
-  const stMat = new THREE.MeshStandardMaterial({ color: 0x8b6914, roughness: 0.5 });
-  const ctrMat= new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.7 });
+/**
+ * @param {{menuTitle?:string, menuLines?:string[]}} [text] teks papan menu (sesuai bahasa)
+ * @returns {{group: THREE.Group, obstacles: number[][]}}
+ */
+export function createCanteen(text = {}) {
+  const g = new THREE.Group();
+  const { xMin, xMax, zMin, zMax, height: H } = CANTEEN;
+  const W = xMax - xMin, D = zMax - zMin;
+  const cx = (xMin + xMax) / 2, cz = (zMin + zMax) / 2;
 
-  // Lantai & langit-langit
+  // Lantai keramik kotak-kotak hijau-krem
+  const tileTex = canvasTex(64, 64, (c, w) => {
+    c.fillStyle = '#e9e2cf'; c.fillRect(0, 0, w, w);
+    c.fillStyle = '#7fa889'; c.fillRect(0, 0, w / 2, w / 2); c.fillRect(w / 2, w / 2, w / 2, w / 2);
+    c.strokeStyle = 'rgba(0,0,0,.12)'; c.lineWidth = 2; c.strokeRect(0, 0, w, w);
+  });
+  tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
+  tileTex.repeat.set(W / 1.2, D / 1.2);
+  const fMat  = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.55 });
+  const wMat  = new THREE.MeshStandardMaterial({ color: 0xf1e7cf, roughness: 0.9 });
+  const dado  = new THREE.MeshStandardMaterial({ color: 0x5f8f6e, roughness: 0.8 });
+  const cMat  = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 1.0 });
+  const tMat  = new THREE.MeshStandardMaterial({ color: 0xd8c39a, roughness: 0.55 });
+  const legM  = new THREE.MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.4, metalness: 0.6 });
+  const benM  = new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.6 });
+  const ctrM  = new THREE.MeshStandardMaterial({ color: 0xb8453a, roughness: 0.7 });
+  const topM  = new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.3, metalness: 0.2 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcdebf7, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.25 });
+  const lampM = new THREE.MeshStandardMaterial({ color: 0xfff7e0, emissive: 0xfff7e0, emissiveIntensity: 1.1 });
+
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), fMat);
-  fl.rotation.x = -Math.PI / 2; fl.position.set(CANTEEN.centerX, 0.001, cZ); fl.receiveShadow = true;
+  fl.rotation.x = -Math.PI / 2; fl.position.set(cx, 0.003, cz); fl.receiveShadow = true;
   g.add(fl);
   const cl = new THREE.Mesh(new THREE.PlaneGeometry(W, D), cMat);
-  cl.rotation.x = Math.PI / 2; cl.position.set(CANTEEN.centerX, H, cZ);
+  cl.rotation.x = Math.PI / 2; cl.position.set(cx, H, cz);
   g.add(cl);
 
-  // Dinding (kecuali pintu masuk di z = cZ - hd)
-  g.add(box(W, H, 0.15, wMat, CANTEEN.centerX, H/2, cZ - hd));  // depan
-  g.add(box(W, H, 0.15, wMat, CANTEEN.centerX, H/2, cZ + hd));  // belakang
-  g.add(box(0.15, H, D,  wMat, CANTEEN.centerX - hw, H/2, cZ)); // kiri
-  g.add(box(0.15, H, D,  wMat, CANTEEN.centerX + hw, H/2, cZ)); // kanan
+  // Dinding selatan, utara, timur (+ lis hijau setinggi pinggang)
+  g.add(box(W, H, 0.15, wMat, cx, H / 2, zMin));
+  g.add(box(W, H, 0.15, wMat, cx, H / 2, zMax));
+  // Dinding timur dengan lubang jendela nyata (lihat floorplan.js: menghadap halaman belakang)
+  {
+    const WY = 1.85, WH = 1.3, WW = 1.8;
+    let cur = zMin;
+    const seg = (a, b, y0, y1) => { if (b - a > 0.001 && y1 - y0 > 0.001) g.add(box(0.15, y1 - y0, b - a, wMat, xMax, (y0 + y1) / 2, (a + b) / 2)); };
+    for (const wz of CANTEEN_WINDOW_Z) {
+      seg(cur, wz - WW / 2, 0, H);
+      seg(wz - WW / 2, wz + WW / 2, 0, WY - WH / 2);
+      seg(wz - WW / 2, wz + WW / 2, WY + WH / 2, H);
+      cur = wz + WW / 2;
+    }
+    seg(cur, zMax, 0, H);
+  }
+  g.add(box(W, 0.9, 0.02, dado, cx, 0.45, zMin + 0.085));
+  g.add(box(0.02, 0.9, D, dado, xMax - 0.085, 0.45, cz));
 
-  // Meja makan (3 baris × 2 bangku)
-  for (let row = 0; row < 3; row++) {
-    const tz = cZ - 5 + row * 4;
-    for (const tx of [-5, 0, 5]) {
-      g.add(box(1.6, 0.06, 0.75, tMat, tx, 0.76, tz));          // tabletop
-      for (const [bx, bz] of [[0.85,0],[- 0.85,0]]) {
-        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.44, 8), stMat);
-        stool.position.set(tx + bx, 0.22, tz + bz); stool.castShadow = true;
-        g.add(stool);
-      }
+  // Jendela di dinding timur — kaca bening ke halaman belakang + berkas cahaya sore
+  const winZ = CANTEEN_WINDOW_Z;
+  for (const wz of winZ) g.add(createWindow({ x: xMax - 0.08, y: 1.85, z: wz, w: 1.8, h: 1.3, facing: '-x', mullions: 2, outer: 0.15 }));
+  g.add(createSunBeams(winZ.map(wz => ({ c: new THREE.Vector3(xMax - 0.08, 1.85, wz), n: new THREE.Vector3(-1, 0, 0), w: 1.8, h: 1.3 })), { dust: 60 }));
+
+  // Meja panjang + bangku di kedua sisi
+  for (const [tx, tz] of CANTEEN_TABLES) {
+    g.add(box(0.8, 0.05, 2.2, tMat, tx, 0.76, tz));
+    for (const lz of [-0.95, 0.95]) g.add(box(0.06, 0.74, 0.06, legM, tx, 0.37, tz + lz));
+    for (const sx of [-0.62, 0.62]) {
+      g.add(box(0.3, 0.05, 2.0, benM, tx + sx, 0.44, tz));
+      for (const lz of [-0.85, 0.85]) g.add(box(0.05, 0.42, 0.05, legM, tx + sx, 0.21, tz + lz));
     }
   }
 
-  // Konter kasir (di belakang)
-  g.add(box(8, 1.0, 0.9, ctrMat, CANTEEN.centerX, 0.5, cZ + hd - 1.5));
-  // Lampu konter
-  const ctrLight = new THREE.PointLight(0xfff4c8, 6, 7, 2);
-  ctrLight.position.set(CANTEEN.centerX, H - 0.3, cZ + hd - 2.5);
-  g.add(ctrLight);
+  // Konter + etalase kaca berisi gorengan
+  g.add(box(5.2, 1.0, 0.7, ctrM, 3.9, 0.5, zMax - 0.75));
+  g.add(box(5.3, 0.05, 0.8, topM, 3.9, 1.02, zMax - 0.75));
+  g.add(box(2.4, 0.45, 0.55, glass, 2.6, 1.27, zMax - 0.78));
+  const foodColors = [0xc98a3a, 0xe0a54a, 0xb5742e, 0xd9b36a];
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.1),
+      new THREE.MeshStandardMaterial({ color: foodColors[i % 4], roughness: 0.8 }));
+    m.position.set(1.6 + (i % 5) * 0.48, 1.08 + Math.floor(i / 5) * 0.08, zMax - 0.85 + (i % 2) * 0.12);
+    m.rotation.y = (i * 0.7) % 1;
+    g.add(m);
+  }
+  // Termos es teh & gelas
+  const thermo = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 16),
+    new THREE.MeshStandardMaterial({ color: 0xd94f4f, roughness: 0.5 }));
+  thermo.position.set(5.9, 1.3, zMax - 0.75);
+  g.add(thermo);
 
-  // Pencahayaan umum
-  for (const [lx, lz] of [[-4, cZ-3],[4, cZ-3],[-4, cZ+3],[4, cZ+3]]) {
-    const pl = new THREE.PointLight(0xfff4d6, 5, 8, 2);
-    pl.position.set(lx, H - 0.2, lz);
-    g.add(pl);
+  // Papan menu di atas konter
+  const title = text.menuTitle || 'KANTIN BU SRI';
+  const lines = text.menuLines || ['Nasi Goreng ....... 10rb', 'Mie Ayam ........... 12rb', 'Gorengan .............. 1rb', 'Es Teh ................. 3rb'];
+  const menuTex = canvasTex(512, 256, (c, w, h) => {
+    c.fillStyle = '#1f3a2c'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#c9a227'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#ffe9a8'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center';
+    c.fillText(title, w / 2, 58);
+    c.fillStyle = '#f4f1ea'; c.font = '26px monospace'; c.textAlign = 'left';
+    lines.forEach((l, i) => c.fillText(l, 52, 110 + i * 36));
+  });
+  const menu = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3),
+    new THREE.MeshStandardMaterial({ map: menuTex, roughness: 0.8, emissive: 0xffffff, emissiveMap: menuTex, emissiveIntensity: 0.25 }));
+  menu.position.set(3.9, 2.25, zMax - 0.09);
+  menu.rotation.y = Math.PI;
+  g.add(menu);
+
+  // Kulkas minuman (pintu kaca bercahaya)
+  g.add(box(0.8, 1.9, 0.7, new THREE.MeshStandardMaterial({ color: 0xe8e8ec, roughness: 0.4 }), 7.75, 0.95, zMax - 0.5));
+  const fridgeFront = box(0.62, 1.5, 0.02,
+    new THREE.MeshStandardMaterial({ color: 0xdff4ff, emissive: 0xbfe6ff, emissiveIntensity: 0.6, roughness: 0.1 }),
+    7.75, 1.05, zMax - 0.86);
+  fridgeFront.castShadow = false;
+  g.add(fridgeFront);
+  const bottleColors = [0xff5c7a, 0x6ad37a, 0xffb347, 0x4fa3ff];
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8),
+      new THREE.MeshStandardMaterial({ color: bottleColors[(r + k) % 4], roughness: 0.3 }));
+    b.position.set(7.53 + k * 0.145, 0.55 + r * 0.42, zMax - 0.82);
+    g.add(b);
+  }
+
+  // Jam dinding di dinding selatan (jarum mengikuti jam cerita)
+  const clock = createWallClock(0.28);
+  clock.position.set(3.9, 2.3, zMin + 0.085);
+  g.add(clock);
+
+  // Rumah lampu (emissive)
+  for (const lx of [1.4, 3.9, 6.4]) for (const lz of [38.6, 42.2]) {
+    const lamp = box(1.0, 0.06, 0.22, lampM, lx, H - 0.05, lz);
+    lamp.castShadow = false;
+    g.add(lamp);
+  }
+
+  const obstacles = [
+    [xMin, xMax + 0.1, zMin - 0.1, zMin + 0.1, true],    // dinding selatan (true = setinggi plafon)
+    [xMin, xMax + 0.1, zMax - 0.1, zMax + 0.1, true],    // dinding utara
+    [xMax - 0.1, xMax + 0.1, zMin, zMax, true],          // dinding timur
+    [1.25, 6.55, zMax - 1.1, zMax],                      // konter
+    [7.3, xMax, zMax - 0.85, zMax, true],                // kulkas
+    ...CANTEEN_TABLES.map(([tx, tz]) => [tx - 0.77, tx + 0.77, tz - 1.0, tz + 1.0]),
+  ];
+  return { group: g, obstacles };
+}
+
+// ───────────────────────────────────────────────────────────────
+// TAMAN BELAKANG  —  lokasi Epilog (Z = 86–114), dipakai main.js
+// Langit terbuka (kubah langit senja), rumput, pohon, bangku.
+// Sengaja TANPA lampu sendiri: memakai cahaya global di scene.js agar
+// jumlah lampu tidak berubah (berubah = semua shader di-compile ulang).
+// ───────────────────────────────────────────────────────────────
+export const FIELD = { centerX: 0, centerZ: 100, width: 30, depth: 28, gateWidth: 3 };
+
+// Bangku tempat Mika menunggu (dudukan menghadap -Z, sandaran di +Z)
+export const FIELD_BENCHES = [
+  { x: -3.5, z: FIELD.centerZ - 3 },
+  { x:  3.5, z: FIELD.centerZ + 3 },
+];
+export const MIKA_BENCH = FIELD_BENCHES[0];
+
+export const FIELD_TREES = [
+  [-10, FIELD.centerZ - 10], [-10, FIELD.centerZ], [-10, FIELD.centerZ + 10],
+  [ 10, FIELD.centerZ - 10], [ 10, FIELD.centerZ], [ 10, FIELD.centerZ + 10],
+];
+
+/** Kotak collision taman (koordinat dunia): [xMin, xMax, zMin, zMax] */
+export const FIELD_OBSTACLES = [
+  ...FIELD_BENCHES.map(b => [b.x - 0.85, b.x + 0.85, b.z - 0.3, b.z + 0.3]),
+  ...FIELD_TREES.map(([x, z]) => [x - 0.3, x + 0.3, z - 0.3, z + 0.3]),
+];
+
+export function createField() {
+  const g = new THREE.Group();
+  const { centerX: cx, centerZ: cZ, width: W, depth: D, gateWidth: GW } = FIELD;
+  const hw = W / 2, hd = D / 2;
+
+  const grassMat  = new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 1.0 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3d6b2e, roughness: 1.0 });
+  const pathMat   = new THREE.MeshStandardMaterial({ color: 0xc9b48f, roughness: 0.85 });
+  const fenceMat  = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 0.7 });
+  const benchMat  = new THREE.MeshStandardMaterial({ color: 0x9b7a44, roughness: 0.6 });
+  const ironMat   = new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.5, metalness: 0.6 });
+  const trunkMat  = new THREE.MeshStandardMaterial({ color: 0x5a3a18, roughness: 0.8 });
+  const crownMat  = new THREE.MeshStandardMaterial({ color: 0x2f6b25, roughness: 0.9 });
+  const crownMat2 = new THREE.MeshStandardMaterial({ color: 0x3f7d2c, roughness: 0.9 });
+  const flowerMats = [0xff79c6, 0xffd166, 0xf8f8f2].map(c =>
+    new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.08 }));
+
+  // Tanah luas di luar pagar (agar tidak terlihat "melayang di kehampaan")
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 110), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.01, cZ); ground.receiveShadow = true;
+  g.add(ground);
+
+  // Rumput dalam pagar
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(W, D), grassMat);
+  grass.rotation.x = -Math.PI / 2; grass.position.set(cx, 0.001, cZ); grass.receiveShadow = true;
+  g.add(grass);
+
+  // Jalur batu tengah (dari gerbang ke ujung taman)
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.4, D), pathMat);
+  path.rotation.x = -Math.PI / 2; path.position.set(cx, 0.002, cZ); path.receiveShadow = true;
+  g.add(path);
+
+  // Pagar keliling — sisi depan punya celah gerbang selebar GW
+  const fH = 1.2;
+  const segW = (W - GW) / 2;
+  g.add(box(segW, fH, 0.18, fenceMat, cx - GW / 2 - segW / 2, fH / 2, cZ - hd));
+  g.add(box(segW, fH, 0.18, fenceMat, cx + GW / 2 + segW / 2, fH / 2, cZ - hd));
+  g.add(box(W, fH, 0.18, fenceMat, cx, fH / 2, cZ + hd));
+  g.add(box(0.18, fH, D, fenceMat, cx - hw, fH / 2, cZ));
+  g.add(box(0.18, fH, D, fenceMat, cx + hw, fH / 2, cZ));
+
+  // Gerbang besi melengkung di celah depan
+  for (const sx of [-1, 1]) g.add(box(0.16, 2.6, 0.16, ironMat, cx + sx * (GW / 2 + 0.08), 1.3, cZ - hd));
+  g.add(box(GW + 0.5, 0.14, 0.16, ironMat, cx, 2.6, cZ - hd));
+
+  // Pohon (batang silinder + dua lapis mahkota)
+  function addTree(tx, tz, s = 1) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.24 * s, 1.8 * s, 8), trunkMat);
+    trunk.position.set(tx, 0.9 * s, tz); trunk.castShadow = true;
+    g.add(trunk);
+    const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.4 * s, 2.4 * s, 9), crownMat);
+    c1.position.set(tx, 2.6 * s, tz); c1.castShadow = true;
+    g.add(c1);
+    const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.0 * s, 1.8 * s, 9), crownMat2);
+    c2.position.set(tx, 3.5 * s, tz); c2.castShadow = true;
+    g.add(c2);
+  }
+  for (const [tx, tz] of FIELD_TREES) addTree(tx, tz);
+  // Barisan pohon di luar pagar untuk kedalaman pemandangan (posisi tetap/deterministik)
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13;
+    addTree(-21 - (i % 3) * 2.5, cZ - 16 + t * 34, 1.2 + (i % 2) * 0.3);
+    addTree( 21 + (i % 3) * 2.5, cZ - 14 + t * 32, 1.1 + ((i + 1) % 2) * 0.35);
+  }
+  for (let i = 0; i < 9; i++) addTree(-16 + i * 4, cZ + hd + 5 + (i % 2) * 3, 1.3);
+  // Barisan pohon di depan pagar (sisi gerbang) — menutupi gedung sekolah di kejauhan
+  // (bagian tengah dikosongkan — di sana ada labirin pagar tanaman, lihat maze3d.js)
+  for (let i = 0; i < 13; i++) {
+    const tx = -24 + i * 4;
+    if (Math.abs(tx) < 13) continue;
+    addTree(tx, cZ - hd - 4 - (i % 2) * 2.5, 1.25 + (i % 3) * 0.15);
+  }
+
+  // Bangku taman: dudukan menghadap -Z (sandaran di sisi +Z)
+  function addBench(bx, bz) {
+    g.add(box(1.6, 0.06, 0.5, benchMat, bx, 0.42, bz));          // dudukan
+    g.add(box(1.6, 0.38, 0.06, benchMat, bx, 0.66, bz + 0.22));  // sandaran
+    for (const lx of [-0.68, 0.68]) g.add(box(0.08, 0.42, 0.5, ironMat, bx + lx, 0.21, bz));
+  }
+  for (const b of FIELD_BENCHES) addBench(b.x, b.z);
+
+  // Petak bunga di sepanjang jalur
+  const flowerGeo = new THREE.SphereGeometry(0.09, 8, 6);
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const fx = cx + side * (1.6 + (i * 37 % 5) * 0.12);
+    const fz = cZ - hd + 2 + (i * 1.05);
+    const f = new THREE.Mesh(flowerGeo, flowerMats[i % 3]);
+    f.position.set(fx, 0.12, fz);
+    g.add(f);
   }
 
   return g;
 }
 
-// ───────────────────────────────────────────────────────────────
-// LAPANGAN / TAMAN BELAKANG  —  outdoor di Z = 85–115
-// Langit terbuka (tanpa plafon), rumput, pohon, bangku
-// ───────────────────────────────────────────────────────────────
-export const FIELD = { centerX: 0, centerZ: 100, width: 30, depth: 28 };
-
-export function createField(scene) {
+/**
+ * Kubah langit senja (gradien warna per-vertex) + piringan matahari.
+ * Tidak terpengaruh fog maupun tone mapping agar warnanya tepat.
+ */
+export function createSunsetSky(center, sunDir) {
   const g = new THREE.Group();
-  const { centerX: cx, centerZ: cZ, width: W, depth: D } = FIELD;
-  const hw = W / 2, hd = D / 2;
-
-  const grassMat = new THREE.MeshStandardMaterial({ color: 0x3a7d2a, roughness: 1.0 });
-  const pathMat  = new THREE.MeshStandardMaterial({ color: 0xb8a88a, roughness: 0.85 });
-  const fenceMat = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 0.7 });
-  const benchMat = new THREE.MeshStandardMaterial({ color: 0x9b7a44, roughness: 0.6 });
-  const treeBodyM= new THREE.MeshStandardMaterial({ color: 0x5a3a18, roughness: 0.8 });
-  const treeCrownM=new THREE.MeshStandardMaterial({ color: 0x2d6a1e, roughness: 0.9 });
-
-  // Rumput
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(W, D), grassMat);
-  grass.rotation.x = -Math.PI / 2; grass.position.set(cx, 0.001, cZ); grass.receiveShadow = true;
-  g.add(grass);
-
-  // Jalur batu tengah
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.4, D), pathMat);
-  path.rotation.x = -Math.PI / 2; path.position.set(cx, 0.002, cZ); path.receiveShadow = true;
-  g.add(path);
-
-  // Pagar keliling (4 sisi, ada celah masuk di depan)
-  const fH = 1.2;
-  g.add(box(W, fH, 0.18, fenceMat, cx, fH/2, cZ - hd));   // depan kiri+kanan (ada celah 3m tengah)
-  g.add(box(W, fH, 0.18, fenceMat, cx, fH/2, cZ + hd));   // belakang
-  g.add(box(0.18, fH, D, fenceMat, cx - hw, fH/2, cZ));   // kiri
-  g.add(box(0.18, fH, D, fenceMat, cx + hw, fH/2, cZ));   // kanan
-
-  // Pohon (batang silinder + mahkota kerucut)
-  function addTree(tx, tz) {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.6, 8), treeBodyM);
-    trunk.position.set(tx, 0.8, tz); trunk.castShadow = true;
-    g.add(trunk);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 8), treeCrownM);
-    crown.position.set(tx, 2.8, tz); crown.castShadow = true;
-    g.add(crown);
+  const R = 90;
+  const geo = new THREE.SphereGeometry(R, 32, 16);
+  const top = new THREE.Color(0x2c2a5e), mid = new THREE.Color(0xc96a7a), low = new THREE.Color(0xffc48a);
+  const colors = [];
+  const pos = geo.attributes.position;
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const h = pos.getY(i) / R; // -1 … 1
+    if (h > 0.25) c.copy(mid).lerp(top, Math.min(1, (h - 0.25) / 0.6));
+    else c.copy(low).lerp(mid, Math.max(0, (h + 0.05) / 0.3));
+    colors.push(c.r, c.g, c.b);
   }
-  for (const [tx, tz] of [[-10, cZ-10],[-10, cZ],[- 10, cZ+10],[10, cZ-10],[10, cZ],[10, cZ+10]]) addTree(tx, tz);
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const dome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false,
+  }));
+  g.add(dome);
 
-  // Bangku taman (2 buah di kiri-kanan jalur tengah)
-  function addBench(bx, bz) {
-    g.add(box(1.6, 0.06, 0.5, benchMat, bx, 0.42, bz));          // dudukan
-    g.add(box(1.6, 0.38, 0.06, benchMat, bx, 0.60, bz + 0.22));  // sandaran
-    for (const lx of [-0.68, 0.68]) {
-      g.add(box(0.08, 0.45, 0.5, benchMat, bx + lx, 0.22, bz));
-    }
-  }
-  addBench(-3.5, cZ - 3);
-  addBench( 3.5, cZ + 3);
-
-  // Cahaya luar (matahari buatan)
-  const sun = new THREE.DirectionalLight(0xfff8e0, 1.8);
-  sun.position.set(10, 20, cZ - 10);
-  sun.castShadow = true;
+  const sun = new THREE.Mesh(
+    new THREE.CircleGeometry(5, 32),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c8, fog: false, toneMapped: false, transparent: true, opacity: 0.95 })
+  );
+  sun.position.copy(sunDir).normalize().multiplyScalar(R - 4);
+  sun.lookAt(0, 0, 0);
   g.add(sun);
-  g.add(new THREE.HemisphereLight(0x87ceeb, 0x3a7d2a, 0.9));
 
+  g.position.copy(center);
+  g.renderOrder = -1;
   return g;
 }
 
