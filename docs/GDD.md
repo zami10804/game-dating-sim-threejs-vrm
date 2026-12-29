@@ -77,6 +77,7 @@ Waktu" hilang. Tidak ada pengurangan poin.
 |---|---|
 | Bergerak | Jalan 1,35 m/dtk (sama dengan Mika); tahan Shift lari 4 m/dtk. Layar sentuh: tombol 🏃 (ketuk = terus berlari, tahan = sementara) |
 | Interaksi (E) | Pintu, benda, tokoh, benda yang bisa diperiksa. Prompt di bawah tengah layar, tidak menutupi tokoh |
+| Duduk (E) | Semua kursi & bangku yang kosong: kelas, kantin, lorong, teras, taman. Pandangan tetap bebas; E atau tombol jalan untuk berdiri. Tidak memakan waktu cerita, kecuali bangku lorong (±2 menit, dengan renungan) |
 | Dialog | Gaya visual novel: papan nama, efek ketik dengan "suara" per tokoh, Kembali (Q), Riwayat (L), Auto (A), Skip (S, hanya teks yang sudah pernah dibaca) |
 | Pilihan & poin afeksi | Hangat +10, netral +5, dingin 0 (pilihan terakhir: hangat +10, netral 0). Minigame menang +10 / kalah +5; reaksi setelah minigame 0/3/5. Kenangan yang dibawa ke taman +5, piket +2 per tugas, petak umpet +3, bunga bonus labirin +3, kuis +1 per jawaban benar |
 | Petunjuk gembok | Empat petunjuk (bulan, minggu, hari, jam) di mading, kalender, catatan tempel jam lorong, dan flipchart rapat OSIS di XI-C (terbaca dari jendela lorong). Tercatat di Buku Harian (J); Rara memberi arah, dan membocorkan satu petunjuk bila kalah congklak |
@@ -322,7 +323,7 @@ semua data.
   galeri, pencapaian, rekor, balasan surat, log playtest).
 - Layar pembuka digambar dari dunia yang sama (`title-scene.js`): kamera ditukar
   hanya selama satu panggilan gambar, jadi posisi & kontrol pemain tidak tersentuh.
-- Tes: 15 suite end-to-end di browser sungguhan (`npm test`), mencakup alur
+- Tes: 16 suite end-to-end di browser sungguhan (`npm test`), mencakup alur
   lengkap, semua ending, bahasa, sentuh, visual, denah jendela, fitur
   tambahan termasuk uji banjir halaman, kehidupan sekolah & misi sampingan,
   stabilitas (penghalang, daun pintu, keluar dari minigame, WebGL gagal), layar

@@ -131,12 +131,13 @@ export default async function (t) {
         r.near = Math.min(r.near, Math.hypot(ex - dx * k, ez - dz * k));
         r.swing = a; r.back = z0 - cam.position.z;
         if (r.start === null && a > 0.02) { const ray = at.clone().sub(cam.position); r.start = Math.min(90, ...tips.filter(shown).map(o => o.getWorldPosition(v).sub(cam.position).angleTo(ray) * 180 / Math.PI)); }
-        if (now - t0 < 1800) requestAnimationFrame(f); else r.done = true;
+        // Sampai pintunya selesai berayun (lebih lama saat FPS rendah), paling lama 6 detik
+        if (now - t0 < 1800 || (a < 1.5 && now - t0 < 6000)) requestAnimationFrame(f); else r.done = true;
       };
       requestAnimationFrame(f);
     });
     await p.press('KeyE');
-    await p.waitFor('__belakang.done', 6000);
+    await p.waitFor('__belakang.done', 9000);
     const bd = await p.g('__belakang');
     t.expect(bd.start !== null && bd.start < 6 && bd.swing > 1.4, `pintu belakang: tangan di tuasnya saat mulai berayun (${bd.start === null ? '?' : bd.start.toFixed(1)}°), lalu terbuka penuh (${bd.swing.toFixed(2)} rad)`);
     t.expect(bd.near > 0.1 && bd.back > 0.3 && bd.back < 0.75, `pintu belakang dari jarak rapat: mundur selangkah (${bd.back.toFixed(2)} m), daun tidak menembus kamera (terdekat ${bd.near.toFixed(2)} m)`);

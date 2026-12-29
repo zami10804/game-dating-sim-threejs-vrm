@@ -32,6 +32,7 @@ import { CLASS_LAYOUT, classChair } from './environment.js';
 import {
   playerGroup, player, controls, requestLock, maybeResumeLock, isPointerLocked, canPlayerAct,
   resetMoveState, teleport, dist2D, isMoving, isRunning, EYE_HEIGHT, SEATED_EYE_HEIGHT, setFovOverride, stepBackFromDoor,
+  sitDown, standUp, isSeated, isSettled,
 } from './player.js';
 import {
   showPrompt, hidePrompt, updateHUD, showAffectionGain, setHint, showToast, showEndingScreen,
@@ -68,6 +69,7 @@ import { glitch, crtOff, golden, dusk, clearFx } from './fx.js';
 import { updateChatter, chatterEvent, chatterSpot, hideBubble, isBubbleVisible } from './chatter.js';
 import { DECOR_SPOTS } from './decor.js';
 import { findInspectable, openInspect } from './inspect.js';
+import { findSeat, isSeatTaken, aimAt } from './duduk.js';
 import { findPiket, performPiket, updatePiket, syncPiket } from './piket.js';
 import {
   findRara, raraScript, updateRara, setRaraTalking, getRaraHead, RARA_POS, congklakIntroScript, congklakResultScript,
@@ -1080,11 +1082,22 @@ const LBL = {
   take:       L('Ambil', 'Take'),
   sos:        L('Main SOS bareng Mika', 'Play SOS with Mika'),
   exit:       L('Bicara dengan Mika', 'Talk to Mika'),
+  stand:      L('Berdiri', 'Stand Up'),
 };
 
-/** Tentukan SATU interaksi yang tersedia saat ini (urutan = prioritas). */
+/** Tentukan SATU interaksi yang tersedia saat ini. */
 function evaluateInteraction() {
   if (!canPlayerAct()) return null;
+  if (isSeated()) return isSettled() ? { id: 'stand', label: LBL.stand } : null;
+  const main = mainInteraction(), seat = findSeat();
+  if (!main || !seat) return main || seat;
+  // Kegiatan yang punya titik tatap (mengobrol, memeriksa benda, piket) menjangkau cukup jauh:
+  // kursi di dekatnya tetap bisa diduduki selama kursinyalah yang lebih ditatap pemain.
+  return main.look && seat.aim > aimAt(main.look) + 0.05 ? seat : main;
+}
+
+/** Interaksi cerita & benda (urutan = prioritas). look = titik tatapnya, lihat evaluateInteraction(). */
+function mainInteraction() {
   const s = gameState.current;
 
   if (s === GAME_STATES.EPILOG_TAMAN) {
@@ -1098,7 +1111,8 @@ function evaluateInteraction() {
     }
     // Posisi bangku tetap (bukan posisi model VRM) — game tetap jalan walau model gagal dimuat
     if (dist2D(NPC_SEAT_POS.x, NPC_SEAT_POS.z) < INTERACT_DIST_NPC) {
-      return gameState.noteRead ? { id: 'npc', label: LBL.npc } : { id: 'npcEarly', label: LBL.npcEarly };
+      const look = getMikaHeadPosition() || new THREE.Vector3(NPC_SEAT_POS.x, 1.1, NPC_SEAT_POS.z);
+      return gameState.noteRead ? { id: 'npc', label: LBL.npc, look } : { id: 'npcEarly', label: LBL.npcEarly, look };
     }
     return findPiket() || findInspectable();
   }
@@ -1135,6 +1149,8 @@ function evaluateInteraction() {
   }
   // Rara & papan congklak berdekatan: pilih yang lebih dekat dengan pemain
   const rara = findRara(), ck = findCongklak();
+  if (rara) rara.look = getRaraHead();
+  if (ck) ck.look = new THREE.Vector3(CONGKLAK_POS.x, CONGKLAK_POS.y, CONGKLAK_POS.z);
   if (rara && ck) return dist2D(RARA_POS.x, RARA_POS.z) <= dist2D(CONGKLAK_POS.x, CONGKLAK_POS.z) ? rara : ck;
   if (rara || ck) return rara || ck;
   if (s === GAME_STATES.EKSPLORASI_3 && !hideSeek && dist2D(P_EXIT.x, P_EXIT.z) <= INTERACT_DIST_EXIT && mikaArrived()) {
@@ -1145,7 +1161,7 @@ function evaluateInteraction() {
   const oy = findOyenInteraction();   // misi Oyen
   if (oy) return oy;
   const st = findStudent(playerGroup.position.x, playerGroup.position.z, camera.getWorldDirection(_camDir));
-  if (st && st.d < 1.5) return { id: 'student', label: L('Sapa', 'Say Hi'), student: st };
+  if (st && st.d < 1.5) return { id: 'student', label: L('Sapa', 'Say Hi'), student: st, look: new THREE.Vector3(st.x, st.y, st.z) };
   return findPiket() || findInspectable();
 }
 const _camDir = new THREE.Vector3();
@@ -1268,9 +1284,19 @@ function performInteraction(it) {
       sitWithMika();
       break;
 
+    case 'seat':
+      sitDown(it.seat);
+      if (it.seat.minutes) spendTime(it.seat.minutes);
+      if (it.seat.thought) showToast(it.seat.thought, 6500);
+      break;
+
+    case 'stand':
+      standUp();
+      break;
+
     case 'inspect':
       resetMoveState();
-      openInspect(it.item, { spendTime });
+      openInspect(it.item);
       break;
 
     case 'piket':
@@ -1555,6 +1581,8 @@ export function updateFlow(delta) {
   if (acting) checkSpotChatter();
 
   // ── Interaksi ────────────────────────────────────────────────
+  // Kegiatan kelas dimulai dan kursi ini milik salah satu siswanya → Cuking berdiri
+  if (acting && player.seat && isSeatTaken(player.seat.x, player.seat.z)) standUp();
   activeInteraction = evaluateInteraction();
   setPromptLabel(activeInteraction ? activeInteraction.label : null);
 
@@ -1652,7 +1680,7 @@ function updateCompanion() {
   const p = playerGroup.position;
   const tr = companion.trail;
   const last = tr[tr.length - 1];
-  if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.35) tr.push({ x: p.x, z: p.z });
+  if (!isSeated() && (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.35)) tr.push({ x: p.x, z: p.z }); // jejak duduk menembus perabot
   const d = Math.hypot(p.x - mp.x, p.z - mp.z);
   if (d > 14) {                                           // tertinggal jauh: muncul ±2,5 m di belakang pemain
     const back = [...tr].reverse().find(q => { const dq = Math.hypot(q.x - p.x, q.z - p.z); return dq > 2 && dq < 6; })

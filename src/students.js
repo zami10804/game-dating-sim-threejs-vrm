@@ -497,6 +497,19 @@ export function setStudentsFrozen(on) {
   }
 }
 
+/** Kursi di titik dunia (x, z) ditempati siswa di kelas yang sedang berkegiatan. */
+export function isStudentSeat(x, z) {
+  for (const r of Object.values(rooms)) {
+    if (!r.group.visible) continue;
+    for (const st of r.list) {
+      if (st.cfg.pose !== 'sit' || st.failed) continue;
+      st.g.getWorldPosition(_v);
+      if (Math.hypot(_v.x - x, _v.z - z) < 0.3) return true;
+    }
+  }
+  return false;
+}
+
 /** Siswa terdekat yang bisa disapa (bila menghadapnya). */
 export function findStudent(px, pz, camDir, maxD = 1.7) {
   let best = null;
@@ -508,7 +521,7 @@ export function findStudent(px, pz, camDir, maxD = 1.7) {
       const dx = _v.x - px, dz = _v.z - pz, d = Math.hypot(dx, dz);
       if (d > maxD || (best && d >= best.d)) continue;
       if (camDir && (dx * camDir.x + dz * camDir.z) / (d || 1) < 0.5) continue;
-      best = { name, d, girl: st.cfg.girl };
+      best = { name, d, girl: st.cfg.girl, x: _v.x, y: st.cfg.pose === 'sit' ? 1.1 : 1.4, z: _v.z };
     }
   }
   return best;

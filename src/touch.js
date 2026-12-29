@@ -80,13 +80,13 @@ function initTouch() {
     }
     #rotate-hint .ico { font-size: 54px; animation: rotHint 2s ease-in-out infinite; }
     @keyframes rotHint { 0%,30% { transform: rotate(0); } 60%,100% { transform: rotate(-90deg); } }
-    #rotate-hint button { padding: 10px 22px; border-radius: 20px; border: 1px solid rgba(255,243,230,.35); background: none; color: rgba(255,243,230,.82); font: inherit; font-size: 13px; }
-    @media (orientation: portrait) { html.touch:not(.rot-ok) #rotate-hint { display: flex; } }
+    #rotate-hint small { max-width: 300px; font-size: 13px; line-height: 1.5; color: rgba(255,243,230,.7); }
+    @media (orientation: portrait) { html.touch #rotate-hint { display: flex; } } /* gim ini hanya dimainkan mendatar */
     /* Bisa memutar sendiri (tap-full, fullscreen.js) → satu ketukan; kalau tidak → minta diputar */
     #rotate-hint .seal { width: 104px; height: 104px; transform: rotate(-9deg); animation: tapHint 1.8s ease-in-out infinite; }
-    #rotate-hint .tap b { display: block; color: #fff3e6; font: 400 30px/1.25 'Yeseva One', Georgia, serif; margin-bottom: 8px; }
+    #rotate-hint .tap b { color: #fff3e6; font: 400 30px/1.25 'Yeseva One', Georgia, serif; }
     @keyframes tapHint { 50% { transform: rotate(-9deg) scale(1.08); } }
-    #rotate-hint div.tap, #rotate-hint div.turn { display: flex; flex-direction: column; gap: 18px; align-items: center; }
+    #rotate-hint .tap, #rotate-hint .turn { display: flex; flex-direction: column; gap: 18px; align-items: center; }
     html:not(.tap-full) #rotate-hint .tap, html.tap-full #rotate-hint .turn { display: none; }
     @media (prefers-reduced-motion: reduce) { #rotate-hint .seal, #rotate-hint .ico { animation: none; } }
   `;
@@ -111,13 +111,12 @@ function initTouch() {
   rot.id = 'rotate-hint';
   rot.innerHTML = `
     <div class="tap"><svg class="seal" aria-hidden="true"><use href="#seal"/></svg>
-      <div><b>${L('Ketuk untuk bermain', 'Tap to play')}</b>${L('Gim akan tampil layar penuh<br>dan mendatar secara otomatis.', 'The game goes fullscreen<br>and sideways automatically.')}</div></div>
+      <b>${L('Ketuk untuk bermain', 'Tap to play')}</b></div>
     <div class="turn"><div class="ico">📱</div>
-      <div>${L('Putar perangkatmu ke posisi <b>mendatar</b><br>untuk pengalaman terbaik.', 'Turn your device <b>sideways</b><br>for the best experience.')}</div>
-      ${CAN_FULLSCREEN || INSTALLED ? '' : `<small>${L('Mau layar penuh? Pilih <b>Pasang Gim</b> di layar judul.', 'Want fullscreen? Choose <b>Install Game</b> on the title screen.')}</small>`}</div>
-    <button type="button"><span class="tap">${L('Main dengan posisi tegak', 'Play upright instead')}</span><span class="turn">${L('Tetap lanjutkan', 'Continue anyway')}</span></button>`;
+      <div>${L('Putar perangkatmu ke posisi <b>mendatar</b><br>untuk bermain.', 'Turn your device <b>sideways</b><br>to play.')}</div>
+      <small>${L('Layarnya tidak ikut berputar? Matikan kunci rotasi di ponselmu.', "Screen not turning? Switch off your phone's rotation lock.")}</small>
+      ${CAN_FULLSCREEN || INSTALLED ? '' : `<small>${L('Mau layar penuh? Pilih <b>Pasang Gim</b> di layar judul.', 'Want fullscreen? Choose <b>Install Game</b> on the title screen.')}</small>`}</div>`;
   document.body.appendChild(rot);
-  rot.querySelector('button').addEventListener('click', () => document.documentElement.classList.add('rot-ok'));
 
   const joy  = ui.querySelector('#touch-joy');
   const knob = joy.querySelector('.knob');

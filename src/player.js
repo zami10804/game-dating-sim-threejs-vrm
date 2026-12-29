@@ -17,7 +17,7 @@ import { getMikaHeadPosition, MIKA_WALK_SPEED } from './npc.js';
 import { INDOOR_BOUNDS } from './world.js';
 import { underRoof } from './floorplan.js';
 import { CLASSROOM_SIZE } from './environment.js';
-import { isCukingLoaded, setCukingView } from './cuking.js';
+import { isCukingLoaded, setCukingView, cukingSit, cukingStand } from './cuking.js';
 import { setHandsVisible } from './hands.js';
 import { session } from './session.js';
 import { TOUCH } from './device.js';
@@ -40,8 +40,8 @@ export const playerGroup = new THREE.Group();
 playerGroup.position.set(0, 0, 1.0); // di samping bangku Cuking
 scene.add(playerGroup);
 
-/** Tinggi mata & batas dunia yang sedang berlaku (diubah saat duduk / masuk taman). */
-export const player = { eyeHeight: EYE_HEIGHT, bounds: INDOOR_BOUNDS };
+/** Tinggi mata & batas dunia yang sedang berlaku (diubah saat duduk / masuk taman); seat = kursi yang diduduki. */
+export const player = { eyeHeight: EYE_HEIGHT, bounds: INDOOR_BOUNDS, seat: null };
 
 camera.position.set(0, EYE_HEIGHT, 1.0);
 // Pandangan awal: catatan di meja (bawah) dan bangku Mika di kejauhan
@@ -210,10 +210,9 @@ window.addEventListener('blur', resetMoveState);
 const ANALOG_DEAD = 0.12; // zona mati joystick
 export const ANALOG_RUN = 0.88; // mulai dari sini = lari (stik gamepad penuh, atau tombol lari di layar sentuh)
 
-export function isMoving() {
-  return canPlayerAct() && (moveState.forward || moveState.back || moveState.left || moveState.right
-    || moveState.analog.mag > ANALOG_DEAD);
-}
+const wantsToMove = () => moveState.forward || moveState.back || moveState.left || moveState.right
+  || moveState.analog.mag > ANALOG_DEAD;
+export function isMoving() { return canPlayerAct() && !isSeated() && wantsToMove(); }
 
 let _speedNow = 0;   // kecepatan sebenarnya frame ini (m/dtk)
 let _running  = false;
@@ -233,6 +232,7 @@ export function dist2D(x, z) {
 /** Pindahkan pemain; opsional arahkan pandangan ke (lx, ly, lz). */
 export function teleport(x, z, look) {
   _back = null;
+  if (isSeated()) { player.seat = _glide = null; player.eyeHeight = EYE_HEIGHT; cukingStand(); }
   playerGroup.position.set(x, 0, z);
   camera.position.set(x, player.eyeHeight, z);
   if (look) camera.lookAt(look.x, look.y, look.z);
@@ -275,12 +275,75 @@ function updateStepBack(delta) {
   if (_back.t >= STEP_BACK_TIME) { _back = null; sfxStep(false); }
 }
 
+// ── Duduk & berdiri ──────────────────────────────────────────────
+const SIT_TIME = 0.55;
+const SEAT_TURN = 1.95;     // sejauh ini kepala bisa menoleh dari arah kursi (rad), kamera orang pertama
+let _glide = null;          // perpindahan yang sedang berjalan: { x0, z0, h0, x1, z1, h1, t, q0?, q1? }
+const _e_look = new THREE.Euler(0, 0, 0, 'YXZ');
+/** Sedang duduk, atau sedang bergerak untuk duduk / berdiri. */
+export function isSeated() { return !!player.seat || !!_glide; }
+/** Benar-benar sudah duduk (bukan sedang bergerak ke kursi). */
+export function isSettled() { return !!player.seat && !_glide; }
+function glideTo(x, z, h) {
+  const p = playerGroup.position;
+  _back = null;
+  _glide = { x0: p.x, z0: p.z, h0: player.eyeHeight, x1: x, z1: z, h1: h, t: 0 };
+  player.eyeHeight = h;
+}
+/** @param {{x:number, z:number, rotY:number, top?:number}} seat dari findSeat() (duduk.js) */
+export function sitDown(seat) {
+  if (isSeated()) return;
+  const p = playerGroup.position;
+  player.seat = { ...seat, back: { x: p.x, z: p.z }, ready: false };
+  glideTo(seat.x, seat.z, SEATED_EYE_HEIGHT);
+  _glide.q0 = camera.quaternion.clone();
+  _glide.q1 = new THREE.Quaternion().setFromEuler(_e_look.set(-0.1, seat.rotY, 0)); // pandangan ikut berbalik ke arah kursi
+  cukingSit(seat, seat.rotY, SIT_TIME);
+}
+/** Berdiri di tempat pemain tadi mulai duduk (pasti tidak di dalam perabot). */
+export function standUp() {
+  if (!isSettled()) return;
+  const { back } = player.seat;
+  player.seat = null;
+  glideTo(back.x, back.z, EYE_HEIGHT);
+  cukingStand(SIT_TIME);
+}
+function updateGlide(delta) {
+  const g = _glide, p = playerGroup.position;
+  g.t += delta;
+  const k = THREE.MathUtils.smoothstep(g.t, 0, SIT_TIME);
+  p.x = g.x0 + (g.x1 - g.x0) * k;
+  p.z = g.z0 + (g.z1 - g.z0) * k;
+  if (g.q0 && controls.isLocked) camera.quaternion.slerpQuaternions(g.q0, g.q1, k);
+  if (k >= 1) { _glide = null; if (!player.seat) sfxStep(false); }
+}
+/** Tinggi mata saat ini (di tengah gerak duduk / berdiri). */
+function eyeHeightNow() {
+  if (!_glide) return player.eyeHeight;
+  return _glide.h0 + (_glide.h1 - _glide.h0) * THREE.MathUtils.smoothstep(_glide.t, 0, SIT_TIME);
+}
+/** Orang pertama: menoleh secukupnya dari kursi, tidak memutar kepala ke punggung sendiri. */
+function limitSeatedLook() {
+  if (!isSettled() || _third || !controls.isLocked) return;
+  _e_look.setFromQuaternion(camera.quaternion);
+  const off = Math.atan2(Math.sin(_e_look.y - player.seat.rotY), Math.cos(_e_look.y - player.seat.rotY));
+  if (Math.abs(off) <= SEAT_TURN) return;
+  _e_look.y = player.seat.rotY + Math.sign(off) * SEAT_TURN;
+  camera.quaternion.setFromEuler(_e_look);
+}
+
 function updateMovement(delta) {
   _speedNow = 0;
   _moveYaw = null;
   _running = _running && !_back;
   if (_back) { updateStepBack(delta); return; }
+  if (_glide) { updateGlide(delta); return; }
   if (!canPlayerAct()) return;
+  if (player.seat) { // tombol jalan / joystick = berdiri, setelah tombol yang dipakai mendekat dilepas dulu
+    if (!wantsToMove()) player.seat.ready = true;
+    else if (player.seat.ready) standUp();
+    return;
+  }
 
   camera.getWorldDirection(_v_dir); _v_dir.y = 0; _v_dir.normalize();
   _v_side.crossVectors(camera.up, _v_dir).normalize(); // arah KIRI pemain
@@ -390,7 +453,7 @@ export function getCameraMode() { return _shot > 0.12 && !(_lastShot && _lastSho
 function thirdPersonAllowed() {
   return isCukingLoaded() && isExplorationState() && !isDialogActive() && !isBacklogOpen()
     && !session.pendingTransition && !isChapterCardActive() && !session.cinematicLookTarget
-    && !session.cinematicTrackMika && !session.cinematicShot && player.eyeHeight === EYE_HEIGHT;
+    && !session.cinematicTrackMika && !session.cinematicShot && (player.eyeHeight === EYE_HEIGHT || !!player.seat);
 }
 
 const _eye    = new THREE.Vector3();
@@ -454,7 +517,8 @@ function resolveShotPos(shot, out) {
 export function updatePlayer(delta) {
   updateMovement(delta);
   updateCameraMotion(delta);
-  _eye.set(playerGroup.position.x, player.eyeHeight + _bobY, playerGroup.position.z);
+  limitSeatedLook();
+  _eye.set(playerGroup.position.x, eyeHeightNow() + _bobY, playerGroup.position.z);
 
   // Orang pertama ↔ orang ketiga (transisi halus)
   const wantTp = getViewMode() === 'tp' && thirdPersonAllowed();

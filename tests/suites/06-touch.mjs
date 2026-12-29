@@ -138,8 +138,10 @@ export default async function (t) {
   await sleep(300);
   t.expect(await p.g('getComputedStyle(document.getElementById("rotate-hint")).display === "flex"'), 'layar tegak → petunjuk "putar perangkat"');
   await p.shot('touch-05-rotate');
-  await p.click('#rotate-hint button', 200);
-  t.expect(await p.g('getComputedStyle(document.getElementById("rotate-hint")).display === "none"'), 'tombol di panel (tetap tegak) menutup petunjuk');
+  t.expect(await p.g('!document.querySelector("#rotate-hint button")'), 'tidak ada pilihan bermain dengan posisi tegak');
+  await p.page.setViewport({ width: 844, height: 390, hasTouch: true });
+  await sleep(300);
+  t.expect(await p.g('getComputedStyle(document.getElementById("rotate-hint")).display === "none"'), 'layar mendatar lagi → petunjuk hilang');
   noErrors(t, p);
   await p.close();
 
@@ -182,6 +184,7 @@ async function gameMode(t) {
   const full = () => p.g('!!document.fullscreenElement');
   const a = await panel(p);
   t.expect(a.show && a.tap && !a.turn && !(await full()), 'link dibuka dengan ponsel tegak → panel "Ketuk untuk bermain"');
+  t.expect((await p.g('document.querySelector("#rotate-hint .tap").textContent.trim()')) === 'Ketuk untuk bermain', 'panelnya hanya berisi ajakan mengetuk');
   await p.shot('touch-07-ketuk');
   await tap(195, 260);
   const fs = await p.g('__fs');

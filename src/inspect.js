@@ -8,7 +8,6 @@
 //   • Loker Mika        — gantungan kucingnya hilang (kenangan)
 //   • Jendela           — kamera memperbesar ke luar jendela / ke dalam kelas sebelah
 //   • Jendela lorong ke XI-C — papan rapat OSIS "Kemah XI — April"   → petunjuk BULAN (cadangan)
-//   • Bangku lorong     — duduk sebentar (waktu cerita berjalan 2 menit)
 //   • Pintu toilet & gudang, papan OSIS, wastafel — renungan singkat
 // Petunjuk yang ditemukan masuk ke gameState.clues → tampil di layar gembok
 // dan Buku Harian.
@@ -23,11 +22,7 @@ import { corkboardTexture, calendarTexture, stickyNoteTexture } from './textures
 import { showToast } from './ui.js';
 import { TOUCH } from './device.js';
 import { sfxPaper, sfxPurr, sfxMeow } from './audio.js';
-import {
-  playerGroup, player, teleport, dist2D, EYE_HEIGHT, SEATED_EYE_HEIGHT, setFovOverride,
-  controls, isPointerLocked, maybeResumeLock,
-} from './player.js';
-import { cukingSit, cukingStand } from './cuking.js';
+import { playerGroup, dist2D, setFovOverride, controls, isPointerLocked, maybeResumeLock } from './player.js';
 import { CAT_SPOTS, catState, petCat, petSpot, petDone, catPetSpot, catTerasPetSpot } from './kucing.js';
 import { handAction } from './hands.js';
 import { chatterEvent } from './chatter.js';
@@ -190,13 +185,6 @@ const ITEMS = [
       ? L('(Untung aku sudah menemukannya. Nanti kukembalikan.)', "(Good thing I found it. I'll give it back later.)")
       : L('(Mungkin tertinggal di salah satu kelas kosong?)', '(Maybe it was left in one of the empty classrooms?)')),
   },
-  {
-    id: 'bangku', kind: 'sit', at: { x: LEFT_FACE + 0.85, z: 35.9 }, look: V(LEFT_FACE + 0.24, 0.45, 35.9), r: 1.3, face: 0.35,
-    seat: { x: LEFT_FACE + 0.3, z: 35.9 }, view: V(RIGHT_FACE, 1.35, 35.6),
-    label: L('Duduk Sebentar', 'Sit for a While'), title: L('Bangku Lorong', 'Hallway Bench'),
-    text: L('(Bangku ini... Mika sering duduk di sini menungguku selesai piket. Lorongnya sepi sekali sore ini.)',
-      '(This bench... Mika often sat here waiting for me to finish cleaning duty. The hallway is so quiet this afternoon.)'),
-  },
   ...LOCKED_DOORS.map(d => ({
     id: `pintu-${d.id}`, kind: 'note', at: { x: LEFT_FACE + 0.9, z: d.z }, look: V(LEFT_FACE, 1.3, d.z), r: 1.3, face: 0.6,
     label: L('Coba Buka Pintu', 'Try the Door'), title: d.id === 'toilet' ? L('Toilet', 'Restroom') : L('Gudang', 'Storeroom'),
@@ -327,7 +315,7 @@ export function findInspectable() {
     const score = dot - d * 0.1;
     if (score > bestScore) { bestScore = score; best = it; }
   }
-  return best && { id: 'inspect', label: best.label, item: best };
+  return best && { id: 'inspect', label: best.label, item: best, look: best.look };
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -413,9 +401,9 @@ ui.addEventListener('click', e => { if (e.target === ui || e.target.closest('.in
 cap.addEventListener('click', close);
 
 /**
- * Buka tampilan close-up / perbesar / duduk untuk sebuah benda.
+ * Buka tampilan close-up / perbesar untuk sebuah benda.
  * @param {object} item  dari findInspectable().item
- * @param {{onClose?: Function, spendTime?: (min:number)=>void}} opts
+ * @param {{onClose?: Function}} opts
  */
 export function openInspect(item, opts = {}) {
   if (_open) return;
@@ -447,22 +435,6 @@ export function openInspect(item, opts = {}) {
   } else if (item.kind === 'pet') {
     restore = leanToPet();
     showCaption(item.text + extra);
-  } else if (item.kind === 'sit') {
-    const back = { x: playerGroup.position.x, z: playerGroup.position.z };
-    player.eyeHeight = SEATED_EYE_HEIGHT;
-    teleport(item.seat.x, item.seat.z);
-    cukingSit(item.seat, -Math.PI / 2);
-    session.cinematicLookTarget = item.view;
-    session.cinematicSpeed = 2;
-    if (opts.spendTime) opts.spendTime(2);
-    restore = () => {
-      player.eyeHeight = EYE_HEIGHT;
-      cukingStand();
-      teleport(back.x, back.z);
-      session.cinematicLookTarget = null;
-      session.cinematicSpeed = 3;
-    };
-    showCaption(item.text + extra, TOUCH ? L('Ketuk di sini untuk berdiri', 'Tap here to stand up') : L('Berdiri [E]', 'Stand up [E]'));
   }
   _open = { item, onClose: opts.onClose, restore };
 }

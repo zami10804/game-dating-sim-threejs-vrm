@@ -22,9 +22,14 @@ dev server dan browser untuk melihat hasilnya.
   petunjuk gembok yang belum kamu temukan (bila masih ada).
 - **Petunjuk dari dunia** (`src/inspect.js`): mading, kalender, catatan
   tempel di jam lorong, loker Mika, flipchart rapat OSIS di XI-C (terlihat
-  dari jendela lorong), jendela (zoom), bangku (duduk), wastafel, dan pintu
+  dari jendela lorong), jendela (zoom), wastafel, dan pintu
   toilet/gudang yang terkunci. Petunjuk gembok yang ditemukan dicatat di
   **Buku Harian** (J). Petunjuk gembok juga bisa diintip lewat jendela.
+- **Duduk di mana saja** (`src/duduk.js`): semua tempat duduk bisa diduduki Cuking —
+  kursi siswa & guru di kelima kelas, bangku kantin, lorong, teras, dan taman. Hadapkan
+  pandangan ke kursinya lalu tekan E; selama duduk pandangan tetap bebas, dan E atau tombol
+  jalan untuk berdiri. Kursi yang sedang dipakai Mika atau siswa tidak ditawarkan, tetapi
+  kursi di sebelahnya bisa.
 - **Oyen si kucing sekolah** (`src/kucing.js`): berjemur di bangku teras pada
   Babak 1 (terlihat dari jendela XI-B), lalu tidur di lorong pada Babak 2–3.
   Bisa dielus (Cuking membungkuk dan tangannya mengusap punggung Oyen; ada
@@ -239,7 +244,8 @@ dev server dan browser untuk melihat hasilnya.
   Aktif otomatis di ponsel/tablet.
 - **Mode gim di ponsel** (`src/fullscreen.js`): sentuhan pertama setelah link dibuka
   menyalakan layar penuh dan posisi mendatar (browser melarang situs melakukannya
-  tanpa sentuhan sama sekali). Lewat **Pasang Gim** di layar judul, gim menjadi ikon
+  tanpa sentuhan sama sekali). Gim hanya dimainkan mendatar: saat ponsel tegak, yang
+  tampil hanya ajakan mengetuk atau memutar layar. Lewat **Pasang Gim** di layar judul, gim menjadi ikon
   di layar utama dan berikutnya langsung layar penuh sejak dibuka
   (`public/manifest.webmanifest`). Safari iPhone tidak mendukung layar penuh untuk
   situs web, jadi di sana cara kedua ini yang dipakai (Bagikan → Tambah ke Layar
@@ -300,7 +306,7 @@ dev server dan browser untuk melihat hasilnya.
   cahaya sore; cutscene berpindah dari cahaya ponsel ke kelas lalu ke surat;
   intro memakai surat itu sebagai latar, dan kamera meluncur masuk ke mata Cuking
   saat cerita dimulai. Suasananya berubah setelah True End.
-- **Tes otomatis** (`npm test`): 15 suite end-to-end di browser sungguhan,
+- **Tes otomatis** (`npm test`): 16 suite end-to-end di browser sungguhan,
   termasuk **regresi visual** (enam sudut pandang dibandingkan dengan gambar acuan).
 
 ## Alur cerita
@@ -407,6 +413,7 @@ Bila browser tidak ditemukan, set `CHROME_PATH` ke lokasi `chrome.exe`/`msedge.e
 | `13-stabilitas` | Tidak ada penghalang tak terlihat, daun pintu terbuka menahan pemain, tanpa bunyi langkah saat mendorong dinding, detak jam mengikuti jarumnya, konteks grafis terputus & browser tanpa WebGL 2, pesan paling banyak dua sekaligus (sisanya antre), penanda tujuan memudar bila ditatap dari dekat, tinggi kotak dialog tetap, Mika memberi jalan & berputar halus, Oyen berjalan pulang, keluar dari kelima minigame, konfirmasi hapus foto, draf balasan surat, HUD labirin di layar sentuh |
 | `14-pembuka` | Layar judul & HUD bawah di lima ukuran layar: tidak ada yang bertumpuk atau keluar layar, satu tombol utama, kamera judul tidak menggeser pemain, Mika kembali ke bangkunya, prompt interaksi di bawah tengah |
 | `15-tangan` | Tangan di kamera = lengan model Cuking dengan warna jaketnya, catatan berpindah dari meja ke tangan tanpa sempat hilang, ibu jari di muka & jari di balik kertas, kertas tidak tertutup kotak dialog (termasuk di layar ponsel), pintu menunggu tangan di gagangnya, pintu belakang tidak menembus kamera walau dibuka dari jarak rapat, kenangan berpindah dari meja ke tangan, telapak menempel di punggung Oyen, Oyen makan dari piringnya & tetap di taman saat ending, tangan sederhana bila model Cuking gagal dimuat |
+| `16-duduk` | Semua 181 tempat duduk terdaftar, 180 di sekolah bisa dicapai dengan berjalan (uji banjir), satu dari tiap jenis diduduki (letak, arah hadap, tinggi mata, berdiri di tempat semula), kursi terisi Mika/siswa/Oyen, prioritas terhadap catatan, obrolan & piket, menoleh dibatasi, tombol jalan / joystick untuk berdiri, kamera orang ketiga |
 
 Tes menunggu kondisi, bukan jeda tetap: sebelum menekan E, tes memanggil
 `p.waitInteraction('npc')` (`tests/lib.mjs`), yang menunggu sampai prompt
@@ -560,7 +567,7 @@ fall-in-love-web/
 ├── tests/                   # tes end-to-end (npm test)
 │   ├── run.mjs              # menyalakan Vite + browser, menjalankan suite
 │   ├── lib.mjs              # helper tes
-│   ├── suites/              # 01-movement … 15-tangan
+│   ├── suites/              # 01-movement … 16-duduk
 │   └── visual-baseline/     # gambar acuan regresi visual
 ├── model-source/            # model VRM asli + skrip kompresi (tidak di-deploy)
 ├── public/models/           # mika.vrm, cuking.vrm, rara.vrm — model yang dimuat game
@@ -619,7 +626,8 @@ fall-in-love-web/
     ├── soundscape.js        # suara mengikuti ruangan (jendela luar, gumaman kelas, sudut halaman)
     ├── letter-reply.js      # balasan surat M setelah True End
     ├── playlog.js           # log playtest lokal (CSV/JSON)
-    ├── inspect.js           # benda yang bisa diperiksa (mading, kalender, jam, loker, jendela, bangku)
+    ├── inspect.js           # benda yang bisa diperiksa (mading, kalender, jam, loker, jendela)
+    ├── duduk.js             # semua tempat duduk yang bisa diduduki Cuking
     ├── diary.js             # Buku Harian (J)
     ├── photo.js             # Mode Foto (P)
     ├── piket.js             # piket opsional: papan tulis, kursi, pilah sampah

@@ -29,6 +29,8 @@ export const CANTEEN_LIGHTS = [[1.4, 40.6], [6.2, 40.6]];             // posisi 
 export const CANTEEN_WINDOW_Z = [38.4, 42.6];
 export const CANTEEN_MEMORY_POS = new THREE.Vector3(3.95, 0.785, 41.55); // kupon di atas meja
 const CANTEEN_TABLES = [[1.2, 38.6], [3.9, 38.6], [6.6, 38.6], [1.2, 41.9], [3.9, 41.9], [6.6, 41.9]];
+/** Bangku kantin: di kedua sisi tiap meja (side −1 kiri / +1 kanan), memanjang sepanjang z. */
+export const CANTEEN_BENCHES = CANTEEN_TABLES.flatMap(([x, z]) => [-1, 1].map(side => ({ x: x + side * 0.62, z, side, len: 2.0 })));
 
 function canvasTex(w, h, draw) {
   const cv = document.createElement('canvas');
@@ -104,10 +106,10 @@ export function createCanteen(text = {}) {
   for (const [tx, tz] of CANTEEN_TABLES) {
     g.add(box(0.8, 0.05, 2.2, tMat, tx, 0.76, tz));
     for (const lz of [-0.95, 0.95]) g.add(box(0.06, 0.74, 0.06, legM, tx, 0.37, tz + lz));
-    for (const sx of [-0.62, 0.62]) {
-      g.add(box(0.3, 0.05, 2.0, benM, tx + sx, 0.44, tz));
-      for (const lz of [-0.85, 0.85]) g.add(box(0.05, 0.42, 0.05, legM, tx + sx, 0.21, tz + lz));
-    }
+  }
+  for (const b of CANTEEN_BENCHES) {
+    g.add(box(0.3, 0.05, b.len, benM, b.x, 0.44, b.z));
+    for (const lz of [-0.85, 0.85]) g.add(box(0.05, 0.42, 0.05, legM, b.x, 0.21, b.z + lz));
   }
 
   // Konter + etalase kaca berisi gorengan

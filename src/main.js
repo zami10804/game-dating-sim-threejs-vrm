@@ -47,6 +47,7 @@ import { isMapOpen, _mapDebug } from './denah.js';
 import { spotsSpoken } from './chatter.js';
 import { mazeGroup, _mazeDebug } from './maze3d.js';
 import { _inspectDebug } from './inspect.js';
+import { _seatsDebug } from './duduk.js';
 import { windowsDebug, auditWindows, floorplanDebug } from './floorplan.js';
 import { getExteriorState, updateExterior } from './exterior.js';
 import { photoAfterRender, _photoDebug } from './photo.js';
@@ -404,6 +405,8 @@ if (import.meta.env.DEV) {
     },
     get diaryOpen() { return isDiaryOpen(); },
     inspect: _inspectDebug,
+    seats: _seatsDebug,
+    get seated() { return player.seat && { ...player.seat }; },
     get lang() { return LANG; },
     get summary() { return window.__lastSummary || null; },
     get doors() {

@@ -21,7 +21,7 @@ export const catPetSpot = () => ({ x: CAT_SPOTS.lorong.x + Math.sign(CORRIDOR.ce
 export const catTerasPetSpot = () => ({ x: CAT_SPOTS.teras.x + 0.75, z: CAT_SPOTS.teras.z - 0.25 });
 import { TERAS } from './floorplan.js';
 import { addWorldObstacle, setObstacleActive } from './collision.js';
-import { playerGroup, dist2D } from './player.js';
+import { playerGroup, dist2D, isSeated } from './player.js';
 import { OYEN_GARDEN_SPOT } from './locations.js';
 import { unlock } from './achievements.js';
 import { showToast } from './ui.js';
@@ -426,7 +426,7 @@ function updateMission(dt) {
   // mode 'follow' — berjalan di jejak pemain, ±1,3 m di belakang
   followT += dt;
   const last = trail[trail.length - 1];
-  if (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.3) trail.push({ x: p.x, z: p.z });
+  if (!isSeated() && (!last || Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) trail.push({ x: p.x, z: p.z }); // jejak duduk menembus kursi
   if (trail.length > 400) trail.splice(0, trail.length - 400);
   const d = Math.hypot(p.x - root.position.x, p.z - root.position.z);
   if (d > 12) { // tertinggal jauh (mis. pemain berlari jauh) → "menyusul" dari belakang pemain

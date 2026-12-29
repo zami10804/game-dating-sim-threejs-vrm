@@ -572,6 +572,8 @@ function buildRoofs(g) {
 // TERAS BERATAP (sisi jendela XI-B) & CANGKANG RUANG PELENGKAP
 // ═══════════════════════════════════════════════════════════════
 export const TERAS_COLUMNS = [];
+/** Bangku kayu panjang di teras XI-B, tanpa sandaran, memanjang sepanjang z. */
+export const TERAS_BENCHES = [-3.6, 2.4].map(z => ({ x: TERAS.x0 + 1.6, z, len: 1.8 }));
 function buildTeras(g) {
   const T = TERAS, w = T.x1 - T.x0, d = T.z1 - T.z0;
   const cx = (T.x0 + T.x1) / 2, cz = (T.z0 + T.z1) / 2;
@@ -596,9 +598,9 @@ function buildTeras(g) {
   box(g, M.column, 0.26, 0.3, d, colX, EAVE - 0.15, cz);
   // Perabot teras: bangku kayu panjang tanpa sandaran (Oyen si kucing suka tidur di
   // atasnya — terlihat dari jendela XI-B), pot tanaman, tempat sampah
-  for (const bz of [-3.6, 2.4]) {
-    box(g, M.wood, 0.45, 0.06, 1.8, T.x0 + 1.6, 0.45, bz);
-    for (const dz of [-0.8, 0.8]) box(g, M.metal, 0.45, 0.45, 0.06, T.x0 + 1.6, 0.22, bz + dz);
+  for (const b of TERAS_BENCHES) {
+    box(g, M.wood, 0.45, 0.06, b.len, b.x, 0.45, b.z);
+    for (const dz of [-0.8, 0.8]) box(g, M.metal, 0.45, 0.45, 0.06, b.x, 0.22, b.z + dz);
   }
   for (const pz of [-6.4, -0.6, 5.4]) {
     cyl(g, M.concrete, 0.3, 0.24, 0.5, T.x1 - 0.75, 0.25, pz, 12);
@@ -1029,7 +1031,7 @@ export function yardObstacles() {
   // Teras: tiang, bangku, pot, tempat sampah
   const T = TERAS;
   for (const c of TERAS_COLUMNS) rect(c.x, c.z, 0.17, 0.17, true);
-  for (const bz of [-3.6, 2.4]) rect(T.x0 + 1.6, bz, 0.23, 0.9);
+  for (const b of TERAS_BENCHES) rect(b.x, b.z, 0.23, b.len / 2);
   for (const pz of [-6.4, -0.6, 5.4]) rect(T.x1 - 0.75, pz, 0.3, 0.3);
   rect(T.x0 + 0.55, 6.3, 0.25, 0.25);
   // Depan: pot kamboja bundar

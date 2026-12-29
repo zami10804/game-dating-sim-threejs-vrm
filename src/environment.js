@@ -221,6 +221,7 @@ export const CLASS_LAYOUT = {
   rows: [-3.7, -1.45, 0.8, 3.05],
   desk: { w: 1.1, d: 0.5 },
   teacherX: 3.2,                         // meja guru di pojok depan, di sisi JENDELA
+  teacherChairZ: 0.6,                    // kursi guru: jarak dari dinding papan tulis
   lemari: { x: 1.6, w: 1.8 },            // lemari kelas di dinding belakang
   bin: { x: -2.2 },                      // tempat sampah di dinding belakang
   broom: { x: 4.45 },                    // sapu & pel di pojok belakang
@@ -321,7 +322,7 @@ function createChair() {
 function createTeacherDesk() {
   const group = new THREE.Group();
   group.add(box(1.6, 0.06, 0.7, materials.deskTop, 0, 0.78, 0));
-  group.add(box(1.5, 0.62, 0.03, furnMat.shelf, 0, 0.42, -0.32)); // panel depan (menghadap murid)
+  group.add(box(1.5, 0.62, 0.03, furnMat.shelf, 0, 0.42, 0.32)); // panel depan (menghadap murid); sisi guru terbuka untuk kaki
   for (const [lx, lz] of [[0.7, 0.3], [-0.7, 0.3], [0.7, -0.3], [-0.7, -0.3]]) {
     group.add(box(0.06, 0.78, 0.06, materials.deskLeg, lx, 0.39, lz));
   }
@@ -759,7 +760,7 @@ export function createClassroom(options = {}) {
   room.add(teacherDesk);
   const teacherChair = createChair();
   teacherChair.rotation.y = Math.PI; // menghadap murid
-  teacherChair.position.set(tx, 0, -HALF_D + 0.6);
+  teacherChair.position.set(tx, 0, -HALF_D + CLASS_LAYOUT.teacherChairZ);
   room.add(teacherChair);
 
   // --- Furnitur Siswa: meja berdua, 4 kolom × 4 baris ---

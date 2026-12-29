@@ -23,6 +23,7 @@ const HALF_D = CLASSROOM_SIZE.depth / 2;
 const LEFT_FACE = CORRIDOR.centerX - CORRIDOR.halfWidth + WALL_THICKNESS / 2;
 const BOARD_POS = new THREE.Vector3(0, 1.85, -HALF_D + 0.12);
 const BIN_POS = { x: LEFT_FACE + 0.26, z: 37.5 };
+const BIN_LOOK = new THREE.Vector3(BIN_POS.x, 0.5, BIN_POS.z);
 const PIKET_AP = 2;
 
 // ── Kursi miring (dipilih jauh dari bangku Mika & meja Cuking) ──
@@ -67,7 +68,7 @@ export function findPiket() {
   const s = gameState.current;
   if (s === GAME_STATES.EKSPLORASI_1) {
     if (!gameState.piket.includes('papan') && dist2D(0, -HALF_D + 0.9) < 1.9 && looking(BOARD_POS, 0.45)) {
-      return { id: 'piket', task: 'papan', label: L('Hapus papan tulis (±3 menit)', 'Wipe the whiteboard (±3 min)') };
+      return { id: 'piket', task: 'papan', look: BOARD_POS, label: L('Hapus papan tulis (±3 menit)', 'Wipe the whiteboard (±3 min)') };
     }
     if (!gameState.piket.includes('kursi')) {
       for (const ch of chairs) {
@@ -75,14 +76,14 @@ export function findPiket() {
         // Harus ditatap juga — agar tidak merebut prompt jendela/kalender di dekatnya
         if (dist2D(ch.obj.position.x, ch.obj.position.z) < 1.25
             && looking(_chairLook.set(ch.obj.position.x, 0.45, ch.obj.position.z), 0.45)) {
-          return { id: 'piket', task: 'kursi', chair: ch, label: L('Rapikan kursi (±1 menit)', 'Straighten the chair (±1 min)') };
+          return { id: 'piket', task: 'kursi', chair: ch, look: _chairLook, label: L('Rapikan kursi (±1 menit)', 'Straighten the chair (±1 min)') };
         }
       }
     }
   }
   if ((s === GAME_STATES.EKSPLORASI_2 || s === GAME_STATES.EKSPLORASI_3) && !gameState.piket.includes('sampah')
       && dist2D(BIN_POS.x + 0.6, BIN_POS.z) < 1.4) {
-    return { id: 'piket', task: 'sampah', label: L('Pilah sampah (±3 menit)', 'Sort the rubbish (±3 min)') };
+    return { id: 'piket', task: 'sampah', look: BIN_LOOK, label: L('Pilah sampah (±3 menit)', 'Sort the rubbish (±3 min)') };
   }
   return null;
 }

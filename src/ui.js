@@ -40,13 +40,6 @@ styleEl.innerHTML = `
   @media (max-height: 520px) { :root { --prompt-bottom: 30px; } }
   #hud-hint { max-width: 280px; }
   html.touch #hud-hint { max-width: min(280px, calc(50vw - 128px)); } /* tidak sampai ke tombol jeda di tengah atas */
-  /* Layar sentuh tegak: prompt di atas joystick & tombol aksi, tombol jeda pindah ke pojok */
-  @media (max-width: 640px) and (orientation: portrait) {
-    html.touch { --prompt-bottom: 196px; }
-    html.touch #hud { top: 68px !important; }
-    html.touch #hud-hint { max-width: 230px; }
-    html.touch #tbtn-pause { left: auto; right: 20px; margin: 0; }
-  }
   @media (prefers-reduced-motion: reduce) { #ip-inner { animation: none; } }
   @keyframes blink    { 0%,100%{opacity:1} 50%{opacity:.25} }
   @keyframes hudPulse { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }

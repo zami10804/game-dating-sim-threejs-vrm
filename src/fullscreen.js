@@ -62,8 +62,7 @@ if (TOUCH && CAN_FULLSCREEN && !INSTALLED) {
     if (isFullscreen() || !getSettings().autoFull || refused > 2) return;
     const at = e.target instanceof Element ? e.target : root;
     if (at.closest('[data-t="fullscreen"], #btn-install')) return; // punya urusan sendiri dengan izin sentuhan ini
-    const portrait = root.classList.contains('rot-ok') || !!at.closest('#rotate-hint button'); // pemain memilih tetap tegak
-    if (!(await enterGameMode({ landscape: !portrait }))) refused++;
+    if (!(await enterGameMode())) refused++;
   }, true);
 }
 

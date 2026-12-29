@@ -48,6 +48,7 @@ let _view = 'fp';           // 'fp' | 'tp'
 const st = {
   pose: 'stand',            // 'stand' | 'sit'
   seat: null,               // { x, y, z, rotY }
+  baseY: 0,                 // tinggi model tanpa gerak napas / langkah
   yaw: 0, phase: 0,
   lastX: 0, lastZ: 0,
   hold: false,
@@ -269,22 +270,31 @@ export function getCukingView() { return _view; }
 // ═══════════════════════════════════════════════════════════════
 // POSE
 // ═══════════════════════════════════════════════════════════════
-/** Cuking duduk (bangku taman). seat: { x, z } posisi duduk, rotY arah hadap. */
-export function cukingSit(seat, rotY = 0) {
-  // Pinggul ±9 cm di atas dudukan bangku (tinggi dudukan 0,45 m), seperti Mika
+// Berpindah dari / ke tempat duduk dengan mulus: letak awal tubuh, dicampur ke letak tujuannya
+let shift = null; // { x, y, z, rotY, t, dur }
+function beginShift(dur) {
+  shift = null;
+  if (!vrm) return;
+  if (!dur) { settle(); return; }
+  const r = vrm.scene;
+  shift = { x: r.position.x, y: st.baseY, z: r.position.z, rotY: r.rotation.y, t: 0, dur };
+}
+/** Cuking duduk. seat: { x, z, top? } letak & tinggi dudukan, rotY arah hadap, dur = lama geraknya (dtk; 0 = langsung). */
+export function cukingSit(seat, rotY = 0, dur = 0) {
+  beginShift(dur);
+  // Pinggul ±9 cm di atas dudukan, seperti Mika
   st.pose = 'sit';
-  st.seat = { x: seat.x, y: 0.45 + 0.09 - hipsY, z: seat.z, rotY };
+  st.seat = { x: seat.x, y: (seat.top || 0.45) + 0.09 - hipsY, z: seat.z, rotY };
   st.yaw = rotY;
-  if (anim) anim.setClip('idleSit', 0.2);
-  settle();
+  if (anim) anim.setClip('idleSit', dur || 0.2);
 }
 /** Cuking berdiri lagi (posisi mengikuti pemain). */
-export function cukingStand() {
+export function cukingStand(dur = 0) {
   if (st.pose === 'stand') return;
+  beginShift(dur);
   st.pose = 'stand';
   st.seat = null;
-  if (anim) anim.setClip('idleStand', 0.2);
-  settle();
+  if (anim) anim.setClip('idleStand', dur || 0.2);
 }
 /** Tangan kiri Cuking menyambut tangan Mika (Best End) — lengan tubuhnya sendiri, lihat handhold.js. */
 export function setCukingHoldHand(on) {
@@ -363,6 +373,17 @@ export function updateCuking(dt, s) {
     root.position.z = s.z + Math.cos(st.yaw) * back;
   }
 
+  st.baseY = st.pose === 'sit' ? st.seat.y : 0;
+  if (shift) {
+    shift.t += dt;
+    const k = THREE.MathUtils.smoothstep(shift.t, 0, shift.dur);
+    root.position.x = shift.x + (root.position.x - shift.x) * k;
+    root.position.z = shift.z + (root.position.z - shift.z) * k;
+    root.rotation.y = angleTo(shift.rotY, root.rotation.y, k);
+    st.baseY = shift.y + (st.baseY - shift.y) * k;
+    if (k >= 1) shift = null;
+  }
+
   // Lompat jauh (teleport) → rambut/jaket (spring bone) jangan "terlempar"
   if (Math.hypot(root.position.x - st.lastX, root.position.z - st.lastZ) > 1.2) settle();
   st.lastX = root.position.x; st.lastZ = root.position.z;
@@ -372,7 +393,7 @@ export function updateCuking(dt, s) {
   setArmHidden('left', !!(busy && busy.left));
 
   const y = anim.update(dt);
-  root.position.y = (st.pose === 'sit' ? st.seat.y : 0) + y;
+  root.position.y = st.baseY + y;
   applyHandHold('cuking', vrm, anim.overlayName === 'holdHandL' ? anim.overlayWeight : 0);
   vrm.update(dt);
 }
