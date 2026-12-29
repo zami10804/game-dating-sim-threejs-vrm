@@ -429,6 +429,9 @@ game (±185 kB gzip), sedangkan three.js tetap diambil dari cache.
   ada push ke `main`/`master`. Alamatnya: `https://<user>.github.io/<repo>/`.
 - **Netlify / Vercel**: impor repo, isi *build command* `npm run build` dan
   *output directory* `dist`.
+- **Cloudflare**: *Workers & Pages → Create application → From Git repository*,
+  nama proyek `fall-in-love` (harus sama dengan `name` di `wrangler.jsonc`),
+  *build command* `npm run build`, *deploy command* `npx wrangler deploy`.
 - **itch.io**: zip isi folder `dist/`, unggah sebagai proyek HTML.
 
 ## Model karakter

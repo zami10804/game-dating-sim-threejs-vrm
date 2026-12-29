@@ -1,0 +1,7 @@
+// Deploy ke Cloudflare (Workers & Pages): menyajikan hasil `npm run build` sebagai situs statis.
+// `name` harus sama dengan nama proyek di dashboard Cloudflare, kalau tidak build-nya gagal.
+{
+  "name": "fall-in-love",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
