@@ -21,13 +21,15 @@ import { CLASSROOM_SIZE, WALL_THICKNESS, CORRIDOR } from './environment.js';
 import { WINDOWS as WINDOW_PLAN, LOCKED_DOORS, osisFlipchartWorld } from './floorplan.js';
 import { corkboardTexture, calendarTexture, stickyNoteTexture } from './textures.js';
 import { showToast } from './ui.js';
+import { TOUCH } from './device.js';
 import { sfxPaper, sfxPurr, sfxMeow } from './audio.js';
 import {
   playerGroup, player, teleport, dist2D, EYE_HEIGHT, SEATED_EYE_HEIGHT, setFovOverride,
   controls, isPointerLocked, maybeResumeLock,
 } from './player.js';
 import { cukingSit, cukingStand } from './cuking.js';
-import { CAT_SPOTS, catState, petCat, catPetSpot, catTerasPetSpot } from './kucing.js';
+import { CAT_SPOTS, catState, petCat, petSpot, petDone, catPetSpot, catTerasPetSpot } from './kucing.js';
+import { handAction } from './hands.js';
 import { chatterEvent } from './chatter.js';
 import { getMikaPosition } from './npc.js';
 import { L } from './i18n.js';
@@ -211,7 +213,7 @@ const ITEMS = [
       "(Student council meeting, Thursday at two, in XI-C. That's why that room's lights are still on.)"),
   },
   {
-    id: 'kucing', kind: 'note', at: catPetSpot(), look: V(CAT_SPOTS.lorong.x, 0.15, CAT_SPOTS.lorong.z),
+    id: 'kucing', kind: 'pet', at: catPetSpot(), look: V(CAT_SPOTS.lorong.x, 0.15, CAT_SPOTS.lorong.z),
     r: 1.4, face: 0.45, when: () => catState().spot === 'lorong',
     label: L('Elus Kucing', 'Pet the Cat'), title: 'Oyen',
     text: L('(Oyen, kucing oranye yang entah punya siapa — tiap sore tidur di lorong ini. Dia mendengkur waktu kuelus... hangat.)',
@@ -224,7 +226,7 @@ const ITEMS = [
   },
   {
     // Jalan-jalan Sore: Oyen tidur di bangku teras — dielus dari sisi luar bangku
-    id: 'kucing-teras', kind: 'note', at: catTerasPetSpot(), look: V(CAT_SPOTS.teras.x, CAT_SPOTS.teras.y + 0.12, CAT_SPOTS.teras.z),
+    id: 'kucing-teras', kind: 'pet', at: catTerasPetSpot(), look: V(CAT_SPOTS.teras.x, CAT_SPOTS.teras.y + 0.12, CAT_SPOTS.teras.z),
     r: 1.3, face: 0.45, when: () => catState().spot === 'teras' && gameState.current === GAME_STATES.JALAN_JALAN,
     label: L('Elus Kucing', 'Pet the Cat'), title: 'Oyen',
     text: L('(Oyen menggeliat di bangku teras, lalu mendengkur waktu kuelus. Sekolah sesepi ini, cuma dia yang menemaniku jalan-jalan.)',
@@ -368,7 +370,7 @@ ui.className = 'hidden';
 ui.setAttribute('role', 'dialog');
 ui.innerHTML = `<div class="ins-box"><canvas width="680" height="440"></canvas><div class="ins-body">
   <div class="ins-t"></div><div class="ins-c"></div><div class="ins-clue"></div>
-  <div class="ins-foot"><button class="ins-close" data-gp>${L('Tutup [E]', 'Close [E]')}</button></div></div></div>`;
+  <div class="ins-foot"><button class="ins-close" data-gp>${TOUCH ? L('Tutup', 'Close') : L('Tutup [E]', 'Close [E]')}</button></div></div></div>`;
 document.body.appendChild(ui);
 const cap = document.createElement('div');
 cap.id = 'inspect-cap';
@@ -385,6 +387,7 @@ function close() {
   session.panel = null;
   ui.classList.add('hidden');
   cap.classList.add('hidden');
+  document.body.classList.remove('cap-open');
   if (restore) restore();
   const fresh = (item.clues || []).filter(id => !gameState.clues.includes(id));
   if (fresh.length) {
@@ -441,6 +444,9 @@ export function openInspect(item, opts = {}) {
     showCaption(item.text + extra);
   } else if (item.kind === 'note') {
     showCaption(item.text + extra);
+  } else if (item.kind === 'pet') {
+    restore = leanToPet();
+    showCaption(item.text + extra);
   } else if (item.kind === 'sit') {
     const back = { x: playerGroup.position.x, z: playerGroup.position.z };
     player.eyeHeight = SEATED_EYE_HEIGHT;
@@ -456,18 +462,35 @@ export function openInspect(item, opts = {}) {
       session.cinematicLookTarget = null;
       session.cinematicSpeed = 3;
     };
-    showCaption(item.text + extra, L('Berdiri [E]', 'Stand up [E]'));
+    showCaption(item.text + extra, TOUCH ? L('Ketuk di sini untuk berdiri', 'Tap here to stand up') : L('Berdiri [E]', 'Stand up [E]'));
   }
   _open = { item, onClose: opts.onClose, restore };
 }
 
-function showCaption(text, hint = L('Kembali [E]', 'Back [E]')) {
+/** Membungkuk ke arah Oyen (kamera mendekat dari mata Cuking) dan mengelus punggungnya sampai ditutup. */
+function leanToPet() {
+  const { at, along } = petSpot();
+  const away = new THREE.Vector3(playerGroup.position.x - at.x, 0, playerGroup.position.z - at.z).normalize();
+  session.cinematicShot = {
+    pos: at.clone().addScaledVector(away, 0.44).setY(at.y + 0.4), target: at.clone().addScaledVector(away, 0.13).setY(at.y - 0.06),
+    speed: 2.2, lookSpeed: 6, safe: true, fp: true,
+  };
+  handAction('pet', { at, along });
+  return () => {
+    handAction('petOff');
+    petDone();
+    session.cinematicShot = null;
+  };
+}
+
+function showCaption(text, hint = TOUCH ? L('Ketuk di sini untuk kembali', 'Tap here to go back') : L('Kembali [E]', 'Back [E]')) {
   cap.innerHTML = '';
   cap.append(text);
   const s = document.createElement('small');
   s.textContent = hint;
   cap.appendChild(s);
   cap.classList.remove('hidden');
+  document.body.classList.add('cap-open'); // toast pindah ke atas layar, tidak menimpa keterangan
 }
 
 export function isInspectOpen() { return !!_open; }

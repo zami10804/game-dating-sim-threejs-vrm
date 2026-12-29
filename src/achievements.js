@@ -82,6 +82,10 @@ css.textContent = `
     font-family: 'Segoe UI', system-ui, sans-serif; color: #f3eefc;
   }
   #ach-toast.show { transform: translate(-50%, 0); opacity: 1; }
+  #ach-toast.corner { left: auto; right: 18px; transform: translate(0, -140%); }
+  #ach-toast.corner.show { transform: none; }
+  @media (max-width: 960px) { #ach-toast.corner { right: 10px; top: 10px; padding: 6px 12px 6px 8px; gap: 8px; }
+    #ach-toast.corner .ic { width: 32px; height: 32px; font-size: 1.2rem; } #ach-toast.corner .t { font-size: .8rem; } #ach-toast.corner .k { font-size: .5rem; letter-spacing: 1.5px; } }
   #ach-toast .ic { font-size: 1.7rem; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
     background: radial-gradient(circle at 30% 30%, rgba(241,194,125,.35), rgba(241,194,125,.08)); }
   #ach-toast .k { font-size: .62rem; letter-spacing: 2.5px; text-transform: uppercase; color: #f1c27d; }
@@ -93,6 +97,12 @@ toast.id = 'ach-toast';
 toast.innerHTML = `<div class="ic"></div><div><div class="k">${L('Pencapaian terbuka', 'Achievement unlocked')}</div><div class="t"></div></div>`;
 document.body.appendChild(toast);
 
+/** Tengah atas layar sedang ditempati layar penuh (ending, menu, denah)? HUD & kanvas tidak dihitung. */
+function topIsTaken() {
+  const el = document.elementFromPoint(window.innerWidth / 2, 46);
+  return !!el && el.tagName !== 'CANVAS' && el !== document.body && el !== document.documentElement;
+}
+
 const queue = [];
 let showing = false;
 function pump() {
@@ -101,9 +111,14 @@ function pump() {
   showing = true;
   toast.querySelector('.ic').textContent = a.icon;
   toast.querySelector('.t').textContent = a.title;
+  toast.classList.toggle('corner', topIsTaken());
+  void toast.offsetWidth; // mulai transisi dari tempat yang benar
   toast.classList.add('show');
   sfxAchievement();
+  // Layar ending bisa muncul saat notifikasi sudah tampil
+  const watch = setInterval(() => { if (topIsTaken()) toast.classList.add('corner'); }, 150);
   setTimeout(() => {
+    clearInterval(watch);
     toast.classList.remove('show');
     setTimeout(() => { showing = false; pump(); }, 500);
   }, 3200);

@@ -31,6 +31,7 @@ css.textContent = `
   #letter-reply .lr-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-family: 'Segoe UI', sans-serif; }
   #letter-reply .lr-count { font-size: .76rem; color: #5c4d38; margin-right: auto; }
   #letter-reply button { font: 600 .86rem 'Segoe UI', sans-serif; cursor: pointer; padding: 9px 16px; border-radius: 99px; border: 1px solid #8a6c48; background: transparent; color: #4a3320; }
+  #letter-reply button:disabled { opacity: .45; cursor: default; }
   #letter-reply button.primary { background: #a8553a; border-color: #a8553a; color: #fff6ea; }
   #letter-reply .lr-note { font: .74rem 'Segoe UI', sans-serif; color: #5c4d38; margin-top: 8px; }
 `;
@@ -42,6 +43,9 @@ el.setAttribute('role', 'dialog');
 el.setAttribute('aria-modal', 'true');
 el.setAttribute('aria-label', L('Balas surat M', 'Reply to M'));
 document.body.appendChild(el);
+
+// Tulisan yang belum disimpan: menutup (ESC / klik di luar kertas) tidak membuangnya
+let draft = null;
 
 function render() {
   const prev = getLetterReply();
@@ -62,10 +66,11 @@ function render() {
     <div class="lr-note">${L('Balasan hanya disimpan di perangkat ini (tidak dikirim ke mana pun).', 'The reply is only stored on this device (it is not sent anywhere).')}</div>
   </div>`;
   const ta = el.querySelector('textarea');
-  ta.value = prev ? prev.text : '';
+  ta.value = draft !== null ? draft : prev ? prev.text : '';
   const count = el.querySelector('.lr-count');
-  const upd = () => { count.textContent = `${ta.value.length} / ${MAX}`; };
-  ta.addEventListener('input', upd);
+  const dl = el.querySelector('[data-a="download"]');
+  const upd = () => { count.textContent = `${ta.value.length} / ${MAX}`; dl.disabled = !ta.value.trim(); };
+  ta.addEventListener('input', () => { draft = ta.value; upd(); });
   upd();
   setTimeout(() => ta.focus({ preventScroll: true }), 60);
 }
@@ -77,6 +82,7 @@ el.addEventListener('click', e => {
   if (a.dataset.a === 'close') closeLetterReply();
   else if (a.dataset.a === 'save') {
     saveLetterReply(text);
+    draft = null;
     closeLetterReply();
     if (text) unlock('balasan');
     window.dispatchEvent(new Event('game:letter-reply'));

@@ -156,23 +156,38 @@ export default async function (t) {
     await p.eval(() => __game.teleport(-3.5, 95.6));
     t.expect(await p.waitInteraction('bench'), 'interaksi bangku');
     await p.press('KeyE'); await sleep(900);
-    let holdSeen = false, sunAngle = 999, goldenOn = false;
+    let holdSeen = false, sunAngle = 999, goldenOn = false, hold = null, back = null, sunset = null;
     await p.playDialog([1], {
       onLine: async d => {
         if (/menggenggam tanganmu/.test(d.text || '')) {
-          await sleep(1500);
+          await p.waitFor('__game.handHold.on && __game.handHold.dist < 0.5', 8000);
+          await sleep(500);
           holdSeen = (await p.g('__game.mika.overlay')) === 'holdHand';
+          hold = await p.g('({ ...__game.handHold, view: __game.cuking.view, arms: __game.cuking.armsHidden })');
           await p.shot('endings-03-hold-hand');
+        }
+        if (/Pulang bareng/.test(d.text || '')) {
+          await p.waitFor('__game.camera.position.y > 1.14 && __game.camera.fov > 55', 5000);
+          back = await p.g('({ ...__game.handHold, y: __game.camera.position.y, fov: __game.camera.fov })');
         }
         if (/matahari yang perlahan tenggelam/.test(d.text || '')) {
           await sleep(3500);
           sunAngle = await angleTo(p, await p.g('__game.sunPos'));
           goldenOn = await p.g('getComputedStyle(document.getElementById("fx-golden")).opacity === "1"');
+          sunset = await p.g('__game.handHold');
           await p.shot('endings-04-sunset');
         }
       },
     });
     t.expect(holdSeen, 'Best End: Mika menggenggam tangan pemain');
+    // Bukan sekadar pose: kedua tangan tubuh yang tergambar bertemu di satu titik
+    t.expect(hold && hold.on && hold.gap < 0.01 && hold.mika.miss < 0.005 && hold.cuking.miss < 0.005,
+      `Best End: tangan Mika & Cuking benar-benar bersentuhan (jarak ${hold ? (hold.gap * 100).toFixed(1) : '?'} cm)`);
+    t.expect(hold && hold.arms.left === false && hold.view === 'fp', 'Best End: lengan yang tergambar = lengan tubuh Cuking sendiri');
+    t.expect(hold && Math.abs(hold.screen.x - 0.5) < 0.15 && hold.screen.y > 0.12 && hold.screen.y < hold.dialogTop - 0.12,
+      `Best End: genggaman di tengah layar, di atas kotak dialog (${hold ? `${hold.screen.x}, ${hold.screen.y} / kotak ${hold.dialogTop}` : '?'})`);
+    t.expect(back && back.y > 1.14 && back.fov > 55 && back.on, 'Best End: kamera kembali ke mata Cuking, tangan tetap bergandengan');
+    t.expect(sunset && sunset.on && sunset.gap < 0.01, 'Best End: masih bergandengan saat memandang matahari');
     t.expect(sunAngle < 20, `Best End: kamera menoleh ke matahari senja (selisih ${sunAngle.toFixed(1)}°)`);
     t.expect(goldenOn, 'Best End: cahaya senja keemasan');
     t.expect(await p.waitFor('/Best End/.test(document.querySelector("#game-ending-screen h1")?.textContent || "")', 8000), 'layar Best End');

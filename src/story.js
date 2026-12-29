@@ -361,7 +361,7 @@ const MEMORY_PICKUP = {
       '(On the back, in small writing: "Don\'t forget, okay?" I\'ll keep it for now — and give it back later.)') },
   ],
   gantungan: [
-    { who: 'narasi', text: L('Sebuah gantungan kunci berbentuk kucing tersangkut di laci meja.', 'A cat-shaped keychain is caught in the desk drawer.') },
+    { who: 'narasi', text: L('Sebuah gantungan kunci berbentuk kucing tergeletak di atas meja.', 'A cat-shaped keychain lies on the desk.') },
     { who: 'cuking', text: L('(Punya Mika — yang kumenangkan untuknya di pasar malam. Katanya hilang minggu lalu.)',
       "(It's Mika's — the one I won for her at the night market. She said she lost it last week.)") },
   ],
@@ -539,8 +539,8 @@ export function finalScript() {
         'You sit down next to Mika. The afternoon sky glows orange; the last bell will ring soon.'), expr: 'senyum' },
     ...(gameState.oyenFollowed ? [
       { who: 'narasi', text: L('Di rumput dekat kaki bangku, Oyen meringkuk tidur. Rupanya ia mengikutimu sampai ke taman.',
-        'In the grass by the bench, Oyen is curled up asleep. He followed you all the way to the garden.') },
-      { who: 'mika', text: L('Oyen ikut juga? Hihi... sekarang dia punya dua teman di bangku ini.', 'Oyen came too? Hehe... now he has two friends on this bench.'), expr: 'senang' },
+        'In the grass by the bench, Oyen is curled up asleep. He followed you all the way to the garden.'), look: 'oyen' },
+      { who: 'mika', text: L('Oyen ikut juga? Hihi... sekarang dia punya dua teman di bangku ini.', 'Oyen came too? Hehe... now he has two friends on this bench.'), expr: 'senang', look: 'mika' },
     ] : []),
     ...(found.length ? [
       { who: 'narasi', text: L('Kamu mengeluarkan barang-barang yang kamu temukan di kelas-kelas kosong.',

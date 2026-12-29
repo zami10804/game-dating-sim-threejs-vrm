@@ -53,15 +53,15 @@ css.textContent = `
   }
   .mn-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; gap: 12px; }
   .mn-head h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: 1.5px; color: #ff79c6; }
-  .mn-head small { color: #6c6a86; font-size: .75rem; letter-spacing: 1px; }
-  .mn-section { font-size: .68rem; letter-spacing: 2.5px; text-transform: uppercase; color: #6c6a86; margin: 16px 0 8px; }
+  .mn-head small { color: #9a97b6; font-size: .75rem; letter-spacing: 1px; }
+  .mn-section { font-size: .68rem; letter-spacing: 2.5px; text-transform: uppercase; color: #9a97b6; margin: 16px 0 8px; }
   .mn-row {
     display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px;
     padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.05);
   }
   .mn-row:last-child { border-bottom: 0; }
   .mn-label { font-size: .92rem; color: #d8d6e8; }
-  .mn-label span { display: block; font-size: .74rem; color: #7d7b98; margin-top: 2px; }
+  .mn-label span { display: block; font-size: .74rem; color: #a5a2c0; margin-top: 2px; }
   .mn-ctrl { display: flex; align-items: center; gap: 10px; }
   .mn-ctrl output { min-width: 44px; text-align: right; font: 600 .8rem ui-monospace, Consolas, monospace; color: #ff9ad5; }
   .mn-modal input[type=range] { width: 190px; accent-color: #ff79c6; cursor: pointer; }
@@ -122,11 +122,11 @@ css.textContent = `
   .mn-card .ic { font-size: 1.6rem; }
   .mn-card .tt { font-weight: 700; letter-spacing: 1px; margin: 6px 0 4px; color: var(--c); }
   .mn-card .ds { font-size: .8rem; color: #b5b3cc; line-height: 1.5; }
-  .mn-card .dt { position: absolute; top: 14px; right: 14px; font-size: .68rem; color: #6c6a86; letter-spacing: .5px; }
+  .mn-card .dt { position: absolute; top: 14px; right: 14px; font-size: .68rem; color: #9a97b6; letter-spacing: .5px; }
   .mn-card.locked { --c: #55536c; }
   .mn-card.locked .ic { filter: grayscale(1); opacity: .35; }
-  .mn-card.locked .tt { color: #6c6a86; }
-  .mn-card.locked .ds { color: #7d7b98; font-style: italic; }
+  .mn-card.locked .tt { color: #9a97b6; }
+  .mn-card.locked .ds { color: #a5a2c0; font-style: italic; }
   .mn-card.wide { grid-column: 1 / -1; min-height: 0; }
   .mn-frags {
     margin-top: 14px; padding: 14px 18px; border-radius: 12px;
@@ -145,7 +145,7 @@ css.textContent = `
   .mn-ach .a b { display: block; font-size: .85rem; color: #ffd76a; letter-spacing: .4px; }
   .mn-ach .a span { display: block; font-size: .74rem; color: #a9a7c4; line-height: 1.45; margin-top: 2px; }
   .mn-ach .a.locked .i { filter: grayscale(1); opacity: .3; }
-  .mn-ach .a.locked b { color: #6c6a86; }
+  .mn-ach .a.locked b { color: #9a97b6; }
   .mn-stats { display: flex; gap: 18px; margin-top: 16px; font-size: .8rem; color: #8b89a6; flex-wrap: wrap; }
   .mn-stats b { color: #ff9ad5; }
 
@@ -156,7 +156,7 @@ css.textContent = `
   .mg-card .ic { font-size: 1.7rem; }
   .mg-card .tt { font-weight: 700; color: #ff9ad5; letter-spacing: .6px; }
   .mg-card .ds { font-size: .78rem; color: #a9a7c4; line-height: 1.5; flex: 1; }
-  .mg-card .st { font-size: .74rem; color: #7d7b98; }
+  .mg-card .st { font-size: .74rem; color: #a5a2c0; }
   .mg-card .st b { color: #e8e6f3; }
   .mg-card .res { font-size: .78rem; font-weight: 700; min-height: 1em; }
   .mg-card .res.win { color: #50fa7b; } .mg-card .res.lose { color: #ffb86c; }
@@ -169,14 +169,14 @@ css.textContent = `
   .fl-node { position: relative; padding: 10px 14px; border-radius: 12px; font-size: .84rem; font-weight: 700; letter-spacing: .3px;
     background: rgba(255,121,198,.12); border: 1px solid rgba(255,121,198,.45); color: #ffd1ea; }
   .fl-node small { display: block; font-weight: 500; font-size: .7rem; color: #a9a7c4; margin-top: 2px; }
-  .fl-node.off { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); color: #6c6a86; }
+  .fl-node.off { background: rgba(255,255,255,.03); border-color: rgba(255,255,255,.08); color: #9a97b6; }
   .fl-row + .fl-row .fl-node::before { content: ''; position: absolute; left: 22px; top: -9px; width: 2px; height: 8px; background: rgba(255,121,198,.45); }
   .fl-side { display: flex; flex-wrap: wrap; gap: 6px; }
   .fl-chip { font-size: .72rem; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,255,255,.14); color: #8b89a6; }
   .fl-chip.on { border-style: solid; border-color: rgba(80,250,123,.45); color: #c9f7d6; background: rgba(80,250,123,.08); }
   .fl-ends { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
   .fl-end { text-align: center; padding: 10px 6px; border-radius: 12px; font-size: .78rem; font-weight: 700; border: 1px solid var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
-  .fl-end.off { border-color: rgba(255,255,255,.08); color: #6c6a86; background: rgba(255,255,255,.03); }
+  .fl-end.off { border-color: rgba(255,255,255,.08); color: #9a97b6; background: rgba(255,255,255,.03); }
   .fl-end .i { font-size: 1.3rem; display: block; }
   .fl-true { margin-top: 8px; text-align: center; }
   /* Galeri → Musik */
@@ -393,7 +393,7 @@ function renderSettings() {
   if (gp) {
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(p => p && p.connected) : [];
     gp.textContent = pads.length ? L('terhubung', 'connected') : L('tidak ada', 'none');
-    gp.style.color = pads.length ? '#50fa7b' : '#7d7b98';
+    gp.style.color = pads.length ? '#50fa7b' : '#a5a2c0';
   }
 }
 // Grafis/resolusi bisa diturunkan otomatis (perf.js) saat Pengaturan terbuka
@@ -566,7 +566,9 @@ function renderGallery() {
             <figcaption><span>${esc(p.place || '')}<br><small>${fmtDate(p.t)}</small></span>
               <button class="mn-btn" data-del-photo="${p.t}" title="${L('Hapus', 'Delete')}">🗑</button></figcaption>
           </figure>`).join('')}</div>`
-      : `<p class="mn-empty">${L('Belum ada foto. Tekan [P] saat menjelajah (atau 📷 Mode Foto di menu jeda) untuk memotret.', 'No photos yet. Press [P] while exploring (or 📷 Photo Mode in the pause menu) to take one.')}</p>`);
+      : `<p class="mn-empty">${TOUCH
+        ? L('Belum ada foto. Pilih 📷 Mode Foto di menu jeda untuk memotret.', 'No photos yet. Choose 📷 Photo Mode in the pause menu to take one.')
+        : L('Belum ada foto. Tekan [P] saat menjelajah (atau 📷 Mode Foto di menu jeda) untuk memotret.', 'No photos yet. Press [P] while exploring (or 📷 Photo Mode in the pause menu) to take one.')}</p>`);
     stats.innerHTML = `<span>${L(`Foto ukuran penuh langsung diunduh. Galeri menyimpan ${MAX_PHOTOS} foto terakhir.`, `Full-size photos are downloaded. The gallery keeps the last ${MAX_PHOTOS}.`)}</span>`;
   } else {
     const got = getAchievements();
@@ -622,7 +624,11 @@ galleryEl.addEventListener('click', e => {
   const rp = e.target.closest('[data-a="reply"]');
   if (rp) { openLetterReply(); return; }
   const del = e.target.closest('[data-del-photo]');
-  if (del) { deletePhoto(+del.dataset.delPhoto); renderGallery(); return; }
+  if (del) {
+    confirmDialog(L('Hapus foto ini?', 'Delete this photo?'), L('Foto yang dihapus tidak bisa dikembalikan.', 'A deleted photo cannot be restored.'), L('Hapus', 'Delete'))
+      .then(yes => { if (yes) { deletePhoto(+del.dataset.delPhoto); renderGallery(); } });
+    return;
+  }
   if (e.target === galleryEl || e.target.closest('[data-a="close"]')) closeGallery();
 });
 
@@ -827,24 +833,31 @@ function playMinigame(id) {
 
   let result = null;
   const fakeControls = { unlock() {}, lock() {}, isLocked: false };
-  const finish = () => {
-    if (!session.minigameMode) return;
-    const prev = (getMinigameStats()[id] || {}).best;
-    const st = recordMinigame(id, { won: !!(result && result.won), score: result && result.score, lowerIsBetter: m.lower, rev: 2 });
-    const newBest = !!(result && result.won && st.best !== null && st.best !== prev && prev !== null && prev !== undefined);
+  /** Kembali ke daftar minigame. */
+  const backToMenu = () => {
     gameState.reset();
     updateHUD();
     session.minigameMode = false;
     document.body.classList.remove('mg-mode');
-    if (title) { title.style.display = ''; title.style.opacity = '1'; }
+    if (title) title.style.display = '';
+    renderMinigames();
+    minigameEl.classList.add('show');
+  };
+  // Keluar di tengah permainan: tidak dihitung sebagai "main" / kalah
+  const quit = () => { if (session.minigameMode) backToMenu(); };
+  const finish = (_, info) => {
+    if (!session.minigameMode) return;
+    if (info && info.quit) { quit(); return; }
+    const prev = (getMinigameStats()[id] || {}).best;
+    const st = recordMinigame(id, { won: !!(result && result.won), score: result && result.score, lowerIsBetter: m.lower, rev: 2 });
+    const newBest = !!(result && result.won && st.best !== null && st.best !== prev && prev !== null && prev !== undefined);
     const all = getMinigameStats();
     if (LATIHAN_IDS.every(k => all[k] && all[k].won > 0)) unlock('latihan');
     if (id === 'congklak' && result && result.won) unlock('congklak');
     lastPlayed = { id, result, newBest };
-    renderMinigames();
-    minigameEl.classList.add('show');
+    backToMenu();
   };
-  m.start(fakeControls, finish, { practice: true, onResult: r => { result = r; } });
+  m.start(fakeControls, finish, { practice: true, onResult: r => { result = r; }, onQuit: quit });
 }
 
 minigameEl.addEventListener('click', e => {
@@ -957,7 +970,13 @@ function refreshTitle() {
     const lbl = btnContinue.querySelector('small');
     if (lbl && cp) lbl.textContent = cp.label;
   }
-  if (btnStart) btnStart.textContent = cp ? L('✦ Mulai Baru', '✦ New Game') : L('▶ Mulai Petualangan', '▶ Start Adventure');
+  if (btnStart) { // satu tombol utama saja: "Lanjutkan" bila ada checkpoint, selain itu "Mulai Petualangan"
+    btnStart.querySelector('.lbl').textContent = cp ? L('Mulai Baru', 'New Game') : L('Mulai Petualangan', 'Start Adventure');
+    btnStart.querySelector('use').setAttribute('href', cp ? '#i-new' : '#i-play');
+    btnStart.querySelector('.ts-ico').classList.toggle('solid', !cp);
+    for (const c of ['cta', 'primary']) btnStart.classList.toggle(c, !cp);
+    btnStart.classList.toggle('item', !!cp);
+  }
   const plays = getPlayCount();
   const te = getTrueEnd();
   if (ngNote) {

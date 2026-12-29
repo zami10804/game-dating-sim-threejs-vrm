@@ -14,6 +14,7 @@
 // Tanpa poin afeksi Mika — hadiahnya bocoran petunjuk gembok dari Rara.
 import { sfxSuccess, sfxFail, sfxSeed } from './audio.js';
 import { L } from './i18n.js';
+import { keyText } from './device.js';
 import { byDifficulty, diffBadge, showOutcome, setMgHook, clearMgHook, seededRandom } from './minigame-kit.js';
 
 const N = 7;                       // lubang per pemain
@@ -175,7 +176,7 @@ export function startCongklakMinigame(controls, done, opts = {}) {
     </div>
     <div class="ck-status"></div>
     <div class="ck-btns">
-      <button class="mg-btn" data-a="fast" aria-pressed="false">⏩ ${L('Percepat [F]', 'Speed up [F]')}</button>
+      <button class="mg-btn" data-a="fast" aria-pressed="false">⏩ ${keyText(L('Percepat [F]', 'Speed up [F]'))}</button>
       <button class="mg-btn" data-a="quit">${practice ? L('Keluar', 'Quit') : L('Sudahan dulu', 'Stop here')}</button>
     </div>`;
   document.body.appendChild(ui);
@@ -205,7 +206,7 @@ export function startCongklakMinigame(controls, done, opts = {}) {
   function setFast(on) {
     fast = !!on;
     fastBtn.setAttribute('aria-pressed', fast);
-    fastBtn.textContent = fast ? `▶ ${L('Kecepatan normal [F]', 'Normal speed [F]')}` : `⏩ ${L('Percepat [F]', 'Speed up [F]')}`;
+    fastBtn.textContent = keyText(fast ? `▶ ${L('Kecepatan normal [F]', 'Normal speed [F]')}` : `⏩ ${L('Percepat [F]', 'Speed up [F]')}`);
   }
   const flash = (i, cls = 'hit') => { const el = cells[i]; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), Math.max(160, stepMs * 1.6)); };
 
@@ -241,7 +242,7 @@ export function startCongklakMinigame(controls, done, opts = {}) {
         : L('Hehe, lumbungku lebih penuh!', 'Hehe, my store is fuller!'), won ? 'kaget' : 'senang');
     status.textContent = L(`Lumbungmu ${me} · Lumbung Rara ${opp}`, `Your store ${me} · Rara's store ${opp}`);
     if (opts.onResult) opts.onResult({ won, score: me - opp });
-    setTimeout(() => showOutcome({
+    setTimeout(() => finished || showOutcome({ // "Sudahan dulu" ditekan lebih dulu → tanpa panel hasil
       won, practice: true, title: won ? L('Kamu menang!', 'You win!') : me === opp ? L('Seri!', 'Draw!') : L('Rara menang', 'Rara wins'),
       detail: L(`Lumbungmu ${me} biji, lumbung Rara ${opp} biji.`, `Your store: ${me} seeds. Rara's store: ${opp} seeds.`),
       onRetry: restart, onContinue: () => finish(won),
@@ -307,6 +308,11 @@ export function startCongklakMinigame(controls, done, opts = {}) {
     const k = /^Digit([1-7])$/.exec(e.code);
     if (k) { e.preventDefault(); e.stopPropagation(); myMove(7 - +k[1]); } // tombol 1 = lubang paling kiri
     else if (e.code === 'KeyF') { e.preventDefault(); setFast(!fast); }
+    else if (e.code === 'Escape') { // sama dengan tombol Keluar / Sudahan dulu
+      e.preventDefault(); e.stopImmediatePropagation();
+      const doneBtn = document.querySelector('.mg-panel [data-o="continue"]');
+      if (doneBtn) doneBtn.click(); else finish(false, true);
+    }
   }
   document.addEventListener('keydown', onKey, true);
 

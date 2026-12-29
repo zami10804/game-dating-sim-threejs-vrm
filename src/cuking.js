@@ -20,7 +20,8 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { scene, camera, renderer, dirLight } from './scene.js';
 import { withPipelineTarget } from './post.js';
 import { Animator, cycleLength } from './animator.js';
-import { onHandAction, handsBusy, setHandsBodyMode, setSleeveColor } from './hands.js';
+import { onHandAction, handsBusy, setHandsBodyMode, setHandsModel, getHandsRig, setSleeveColor } from './hands.js';
+import { applyHandHold } from './handhold.js';
 import { getSettings, onSettingsChange } from './save.js';
 
 const MODEL_URL = './models/cuking.vrm';
@@ -85,6 +86,9 @@ export function loadCuking(eyeHeight) {
       hipsY = (hips ? hips.getWorldPosition(new THREE.Vector3()).y : 1.0) * modelScale;
       v.scene.scale.setScalar(modelScale);
 
+      // Tangan di kamera orang pertama = lengan model ini juga (dipotong selagi pose T)
+      setHandsModel(v, modelScale);
+
       // Kepala & rambut hanya untuk kamera orang ketiga
       v.firstPerson.setup({ firstPersonOnlyLayer: FP_LAYER, thirdPersonOnlyLayer: TP_LAYER });
       v.scene.traverse(o => {
@@ -104,7 +108,10 @@ export function loadCuking(eyeHeight) {
       setHandsBodyMode(true);
       applyOutfit();
       // Compile shader MToon sekarang (tidak memblokir) supaya tidak patah-patah saat pertama terlihat
-      try { withPipelineTarget(() => renderer.compileAsync(v.scene, camera, scene)).catch(() => {}); } catch (e) { /* abaikan */ }
+      // — juga lengan di kamera, yang baru tampil saat pemain mengambil sesuatu
+      for (const o of [v.scene, getHandsRig()]) {
+        try { withPipelineTarget(() => renderer.compileAsync(o, camera, scene)).catch(() => {}); } catch (e) { /* abaikan */ }
+      }
       _resolveReady(v);
     },
     undefined,
@@ -184,17 +191,20 @@ function recolorSource(source, jacket, hair) {
 }
 
 function collectOutfitSlots() {
-  const slots = [];
-  vrm.scene.traverse(o => {
+  const slots = [], seen = new Set();
+  const collect = o => {
     if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (!m || !ATLAS_MAT.test(m.name || '')) continue;
+      if (!m || seen.has(m) || !ATLAS_MAT.test(m.name || '')) continue;
+      seen.add(m);
       for (const key of ['map', 'shadeMultiplyTexture']) {
         const t = m[key];
         if (t && t.image && t.image.width >= 512) slots.push({ mat: m, key, orig: t });
       }
     }
-  });
+  };
+  vrm.scene.traverse(collect);
+  getHandsRig().traverse(collect); // lengan di kamera orang pertama
   return slots;
 }
 
@@ -276,7 +286,7 @@ export function cukingStand() {
   if (anim) anim.setClip('idleStand', 0.2);
   settle();
 }
-/** Tangan kiri Cuking menggenggam tangan Mika (Best End, terlihat di sorotan akhir). */
+/** Tangan kiri Cuking menyambut tangan Mika (Best End) — lengan tubuhnya sendiri, lihat handhold.js. */
 export function setCukingHoldHand(on) {
   st.hold = !!on;
   if (!anim) return;
@@ -363,6 +373,7 @@ export function updateCuking(dt, s) {
 
   const y = anim.update(dt);
   root.position.y = (st.pose === 'sit' ? st.seat.y : 0) + y;
+  applyHandHold('cuking', vrm, anim.overlayName === 'holdHandL' ? anim.overlayWeight : 0);
   vrm.update(dt);
 }
 

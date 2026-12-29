@@ -10,6 +10,7 @@ import { controls, isPointerLocked, maybeResumeLock, isExplorationState } from '
 import { sfxPaper, sfxChoice } from './audio.js';
 import { FAVOR_TEXT, CONTACTS } from './phone.js';
 import { L } from './i18n.js';
+import { TOUCH } from './device.js';
 
 // Urutan state cerita → "sudah sampai mana"
 const ORDER = [
@@ -166,7 +167,7 @@ function render() {
     ${favors ? `<div class="dy-sec">📱 ${L('Titipan teman', 'Favours for friends')}</div>${favors}` : ''}
     <div class="dy-sec">🔎 ${L('Siapa M?', 'Who is M?')}</div>${evRows}${guess}
     <div class="dy-sec">📝 ${L('Catatan hari ini', "Today's notes")}</div>${notes.join('')}
-    <div class="dy-foot"><span>${L('[J] / [Esc] tutup', '[J] / [Esc] close')}</span><button class="dy-close" data-gp>${L('Tutup', 'Close')}</button></div>
+    <div class="dy-foot"><span>${TOUCH ? '' : L('[J] / [Esc] tutup', '[J] / [Esc] close')}</span><button class="dy-close" data-gp>${L('Tutup', 'Close')}</button></div>
   </div>`;
 }
 

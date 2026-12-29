@@ -14,6 +14,7 @@ import { gameState, GAME_STATES } from './state.js';
 import { L } from './i18n.js';
 import {
   awardMinigame, byDifficulty, diffBadge, mikaBox, showOutcome, setMgHook, clearMgHook,
+  addQuitButton,
 } from './minigame-kit.js';
 import { setMikaExpression } from './npc.js';
 
@@ -66,7 +67,7 @@ export function startEngklekMinigame(controls, switchState, opts = {}) {
       #engklek-ui .eg-score b { color: #8be9fd; } #engklek-ui .eg-score i { font-style: normal; color: #ff79c6; }
       #engklek-ui .eg-phase { font-size: .85rem; color: #ffd76a; font-weight: 700; letter-spacing: .5px; min-height: 1.2em; }
       #engklek-ui .eg-meter { position: relative; height: 34px; border-radius: 8px; overflow: hidden; display: flex; background: #1a1a2c; border: 1px solid #3a3a5a; }
-      #engklek-ui .eg-meter span { flex: 1; display: grid; place-items: center; font: 700 12px ui-monospace, monospace; color: #6d6a88;
+      #engklek-ui .eg-meter span { flex: 1; display: grid; place-items: center; font: 700 12px ui-monospace, monospace; color: #a5a2c2;
         border-right: 1px solid #2c2c44; }
       #engklek-ui .eg-meter span.t { background: rgba(255,121,198,.28); color: #fff; }
       #engklek-ui .eg-needle { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 8px #fff; border-radius: 2px; }
@@ -131,6 +132,7 @@ export function startEngklekMinigame(controls, switchState, opts = {}) {
   let hops = [], hopIdx = 0, beatStart = 0;
   let bal = 0, balT = 0, balInput = 0, balSeed = Math.random() * 10;
   const keys = { left: false, right: false };
+  const offQuit = practice ? addQuitButton(ui, () => { ended = true; cleanup(); if (opts.onQuit) opts.onQuit(); }) : null;
   const timers = [];
   const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
 
@@ -343,6 +345,8 @@ export function startEngklekMinigame(controls, switchState, opts = {}) {
   function cleanup() {
     cancelAnimationFrame(raf);
     timers.forEach(clearTimeout);
+    if (offQuit) offQuit();
+    window.removeEventListener('blur', releaseKeys);
     document.removeEventListener('keydown', onKeyDown, true);
     document.removeEventListener('keyup', onKeyUp, true);
     if (ui.parentNode) ui.parentNode.removeChild(ui);
@@ -368,8 +372,11 @@ export function startEngklekMinigame(controls, switchState, opts = {}) {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
   }
+  // Jendela kehilangan fokus saat tombol ditahan → keyup tidak pernah datang
+  function releaseKeys() { keys.left = keys.right = false; balInput = 0; }
   document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('blur', releaseKeys);
 
   // ── Loop animasi ──
   let last = performance.now();

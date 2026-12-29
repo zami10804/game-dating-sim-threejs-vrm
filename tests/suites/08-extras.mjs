@@ -36,8 +36,8 @@ export default async function (t) {
     await p.ensureLock();
     await p.eval(() => { __game.teleport(4.0, 0); __game.lookAt(4.92, 1.8, 0); });
     await p.waitInteraction();
-    await p.press('KeyE'); await sleep(1800);
-    t.expect(Math.abs(await p.g('__game.camera.fov') - 30) < 2, 'memandang ke luar jendela: kamera zoom (FOV 30)');
+    await p.press('KeyE');
+    t.expect(await p.waitFor('Math.abs(__game.camera.fov - 30) < 2', 10000), 'memandang ke luar jendela: kamera zoom (FOV 30)');
     await p.press('KeyE'); await sleep(900);
     t.expect(await p.g('__game.camera.fov') > 50, 'zoom kembali normal setelah selesai');
 
@@ -176,7 +176,7 @@ export default async function (t) {
     await p.eval(() => { window.__forceRain = true; });
     await p.startNew();
     await p.waitFor('__game.state === "EKSPLORASI_1" && !__game.pending', 30000);
-    await sleep(6000);
+    await p.waitFor('__game.weather.level === 1 && __game.weather.windowRain === 1', 20000); // hujan menebal ±7 dtk waktu permainan
     const w = await p.g('__game.weather');
     t.expect(w.level === 1 && w.windowRain === 1, 'sore hujan: hujan di kaca jendela');
     t.expect(w.sound.level > 0.9 && !w.sound.outdoor, 'suara hujan teredam di dalam gedung');

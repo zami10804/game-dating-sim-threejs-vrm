@@ -22,6 +22,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 import { scene } from './scene.js';
 import { Animator, BASE_WALK_SPEED, smooth, lerp, cycleLength } from './animator.js';
+import { applyHandHold } from './handhold.js';
 import { initMikaUniform } from './uniform.js';
 import { classChair } from './environment.js';
 
@@ -140,6 +141,7 @@ export function placeMikaStanding(x, z, rotY = 0) {
   if (!mikaVrm) return;
   walk = null;
   standUp = null;
+  bodyTurn = null;
   mikaPose = 'standing';
   mikaVrm.scene.position.set(x, 0, z);
   mikaVrm.scene.rotation.set(0, rotY, 0);
@@ -311,6 +313,7 @@ function animateMika(vrm, dt) {
   const root = vrm.scene;
   root.position.y = (root.userData.baseY ?? 0) + y;
   root.rotation.z = 0;
+  applyHandHold('mika', vrm, A.overlayName === 'holdHand' ? A.overlayWeight : 0);
 }
 
 // ======================================================
@@ -408,22 +411,64 @@ export function finishMikaWalk() {
   endWalk(w, true);
 }
 
+// Badan berputar halus ke arah tujuan saat berdiri (dulu langsung "patah" ke faceAt)
+let bodyTurn = null; // sudut tujuan (rad), null = diam
+const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+function updateBodyTurn(root, viewerPos, dt) {
+  if (mikaPose !== 'standing') { bodyTurn = null; return; }
+  // Sedang bicara tetapi pemain di samping/belakangnya → menghadap pemain, bukan hanya menoleh
+  if (talking && viewerPos) {
+    const want = faceRotation(root.position.x, root.position.z, viewerPos.x, viewerPos.z);
+    if (Math.abs(angleDiff(want, bodyTurn === null ? root.rotation.y : bodyTurn)) > 0.8) bodyTurn = want;
+  }
+  if (bodyTurn === null) return;
+  const d = angleDiff(bodyTurn, root.rotation.y);
+  if (Math.abs(d) < 0.01) { root.rotation.y = bodyTurn; bodyTurn = null; return; }
+  root.rotation.y += d * (1 - Math.exp(-6 * dt));
+}
+
 function endWalk(w, instant = false) {
   walk = null;
   mikaVrm.scene.userData.baseY = 0;
   setClip('idleStand', instant ? 0 : 0.35);
   const p = mikaVrm.scene.position;
-  if (w.faceAt) mikaVrm.scene.rotation.y = faceRotation(p.x, p.z, w.faceAt.x, w.faceAt.z);
+  bodyTurn = null;
+  if (w.faceAt) {
+    const yaw = faceRotation(p.x, p.z, w.faceAt.x, w.faceAt.z);
+    if (instant) mikaVrm.scene.rotation.y = yaw; else bodyTurn = yaw;
+  }
   if (w.onArrive) w.onArrive();
 }
 
-function updateWalk(vrm, dt) {
+// Pemain berdiri tepat di jalur Mika → ia melambat lalu berhenti sebentar, tidak menembus
+// pemain. Bila pemain tidak juga minggir, ia lewat (cerita tidak boleh macet).
+const YIELD_WAIT = 1.8, YIELD_PASS = 3;
+function yieldFactor(w, root, dx, dz, dist, viewerPos, dt) {
+  if (w.passT > 0) { w.passT -= dt; return 1; }
+  if (!viewerPos || dist < 0.01) return 1;
+  const px = viewerPos.x - root.position.x, pz = viewerPos.z - root.position.z;
+  const ahead = (px * dx + pz * dz) / dist, side = Math.abs(px * dz - pz * dx) / dist;
+  if (ahead <= 0 || ahead > 1.3 || side > 0.5) { w.waitT = 0; return 1; }
+  const k = THREE.MathUtils.clamp((ahead - 0.7) / 0.6, 0, 1);
+  if (k > 0.1) { w.waitT = 0; return k; }
+  w.waitT = (w.waitT || 0) + dt;
+  if (w.waitT > YIELD_WAIT) { w.waitT = 0; w.passT = YIELD_PASS; return 1; }
+  return 0;
+}
+
+function updateWalk(vrm, dt, viewerPos) {
   const w = walk;
   const root = vrm.scene;
   const target = w.points[w.i];
   const dx = target.x - root.position.x, dz = target.z - root.position.z;
   const dist = Math.hypot(dx, dz);
-  const step = w.speed * dt;
+  const k = yieldFactor(w, root, dx, dz, dist, viewerPos, dt);
+  if (k === 0) { // menunggu pemain lewat: berdiri, bukan membeku di tengah langkah
+    if (!w.held) { w.held = true; setClip('idleStand', 0.3); }
+    return;
+  }
+  if (w.held) { w.held = false; setClip('walk', 0.3, { phase: w.phase, speed: w.speed, sad: w.sad }); }
+  const step = w.speed * k * dt;
 
   // Putar badan menghadap arah jalan (halus)
   if (dist > 0.01) {
@@ -705,8 +750,9 @@ export function updateNPCs(delta, time, viewerPos, viewerDir = null) {
     if (!vrm.scene.visible) { if (vrm === mikaVrm && phoneProp) phoneProp.visible = false; continue; } // tidak perlu update karakter tersembunyi
     if (_frozen && vrm === mikaVrm) continue;
     if (vrm === mikaVrm) {
-      if (walk) updateWalk(vrm, delta);
+      if (walk) updateWalk(vrm, delta, viewerPos);
       else if (standUp) updateStandUp(delta);
+      else updateBodyTurn(vrm.scene, viewerPos, delta);
       updateIdle(vrm, delta, viewerPos, viewerDir);
       if (viewerPos) updateTracking(viewerPos, delta);
       animateMika(vrm, delta);

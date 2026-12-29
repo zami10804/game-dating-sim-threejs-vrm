@@ -316,7 +316,7 @@ const BOARDS = {
   main(c, w, h, o = {}) {
     boardBase(c, w, h);
     c.fillStyle = '#1d3b8f'; c.font = `30px ${HAND}`; c.textAlign = 'left';
-    c.fillText(L('Kamis, 20 Juni 2026', 'Thursday, June 20, 2026'), 40, 56);
+    c.fillText(L('Kamis, 18 Juni 2026', 'Thursday, June 18, 2026'), 40, 56);
     c.textAlign = 'center'; c.fillStyle = '#c62828'; c.font = `bold 62px ${HAND}`;
     c.fillText(L('Selamat Libur', 'Happy Summer'), w / 2, 150);
     c.fillText(L('Kenaikan Kelas! 🎉', 'Break! 🎉'), w / 2, 222);
@@ -349,7 +349,7 @@ const BOARDS = {
     c.fillStyle = 'rgba(120,130,150,.10)';
     for (let i = 0; i < 7; i++) c.fillRect(120 + i * 110, 110 + (i % 3) * 40, 180, 60);
     c.fillStyle = '#1d3b8f'; c.font = `30px ${HAND}`; c.textAlign = 'left';
-    c.fillText(L('Kamis, 20 Juni 2026', 'Thursday, June 20, 2026'), 40, 56);
+    c.fillText(L('Kamis, 18 Juni 2026', 'Thursday, June 18, 2026'), 40, 56);
     c.textAlign = 'right';
     c.fillText(L('Piket: Cuking, Mika ✓', 'On duty: Cuking, Mika ✓'), w - 40, 56);
     if (o.chapter && o.chapter !== 'B1') {

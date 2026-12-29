@@ -33,6 +33,11 @@ export const renderer = new THREE.WebGLRenderer({
 
 renderer.setSize(window.innerWidth, window.innerHeight);
 
+// Driver grafis bisa mati sesaat (laptop ganti GPU, bangun dari sleep): jelaskan ke pemain.
+// Three.js memulihkan sumber daya GPU sendiri setelah 'webglcontextrestored'.
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (window.__gfxError) window.__gfxError('lost'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { if (window.__gfxError) window.__gfxError(null); });
+
 // Pengaturan warna modern Three.js agar tekstur GLTF/VRM terlihat cerah & realistis
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;

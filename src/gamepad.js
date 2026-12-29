@@ -233,6 +233,7 @@ export function updateGamepad(dt) {
           if (_rep[code] <= 0) { _rep[code] = NAV_REPEAT; keyEvt('keydown', code, true); }
         }
       }
+      if (down(BTN.B) || down(BTN.START)) key('Escape'); // Mode Minigame: keluar
       _prev = pad.buttons.map((b, i) => btn(i));
       return;
     }
@@ -256,7 +257,7 @@ export function updateGamepad(dt) {
         else moveFocus(dir);
       } else if (any && !_focus) moveFocus(null);
       if (down(BTN.A)) activateFocus();
-      if (down(BTN.B)) { if (session.isMenuOpen() || session.panel) key('Escape'); else if (dlg) key('KeyQ'); }
+      if (down(BTN.B)) { if (session.isMenuOpen() || session.panel || document.querySelector('.mg-quit')) key('Escape'); else if (dlg) key('KeyQ'); }
       if (down(BTN.Y) && dlg) key('KeyL');
       if (down(BTN.START)) {
         const ov = document.getElementById('overlay');

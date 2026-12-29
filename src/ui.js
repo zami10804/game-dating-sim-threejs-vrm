@@ -3,24 +3,15 @@ import * as THREE from 'three';
 import { gameState } from './state.js';
 import { scene, camera } from './scene.js';
 import { L } from './i18n.js';
-import { TOUCH } from './device.js';
+import { TOUCH, keyText } from './device.js';
 import { session } from './session.js';
 
-// Di layar sentuh tidak ada tombol E — tampilkan ikon tombol interaksi ✋
-const keyText = text => (TOUCH && text ? String(text).replace(/\[E\]/g, '[✋]') : text);
-
 // ── Interact Prompt ──────────────────────────────────────────
+// Susunan bagian bawah layar (dari bawah ke atas): baris kontrol di pojok kiri →
+// prompt interaksi di tengah → toast. Jaraknya dihitung dari --prompt-bottom,
+// jadi ketiganya bergeser bersama di semua ukuran layar.
 const interactPrompt = document.createElement('div');
 interactPrompt.id = 'interact-prompt';
-interactPrompt.style.cssText = `
-  position: absolute;
-  top: 58%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: none;
-  pointer-events: none;
-  z-index: 15;
-`;
 interactPrompt.innerHTML = `
   <div id="ip-inner" style="background: rgba(10, 10, 15, 0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); padding: 10px 22px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: white; font-family: 'Segoe UI', sans-serif; font-size: 15px; font-weight: bold; display: flex; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.5);">
     <span style="background: #fff; color: #000; padding: 3px 9px; border-radius: 4px; margin-right: 12px; font-size: 13px; box-shadow: inset 0 -2px 0 #ccc; font-family: monospace;">${TOUCH ? '✋' : 'E'}</span>
@@ -38,6 +29,25 @@ export function hidePrompt() {
 
 const styleEl = document.createElement('style');
 styleEl.innerHTML = `
+  :root { --prompt-bottom: max(56px, 7.2vh); --prompt-h: 47px; }
+  #interact-prompt {
+    position: fixed; left: 50%; bottom: var(--prompt-bottom); transform: translateX(-50%);
+    display: none; pointer-events: none; z-index: 15; width: max-content; max-width: calc(100vw - 40px);
+  }
+  /* Muncul lembut tiap kali display berubah dari none */
+  #ip-inner { animation: ipIn .2s cubic-bezier(.2,.8,.3,1); }
+  @keyframes ipIn { from { opacity: 0; transform: translateY(10px); } }
+  @media (max-height: 520px) { :root { --prompt-bottom: 30px; } }
+  #hud-hint { max-width: 280px; }
+  html.touch #hud-hint { max-width: min(280px, calc(50vw - 128px)); } /* tidak sampai ke tombol jeda di tengah atas */
+  /* Layar sentuh tegak: prompt di atas joystick & tombol aksi, tombol jeda pindah ke pojok */
+  @media (max-width: 640px) {
+    html.touch { --prompt-bottom: 196px; }
+    html.touch #hud { top: 68px !important; }
+    html.touch #hud-hint { max-width: 230px; }
+    html.touch #tbtn-pause { left: auto; right: 20px; margin: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { #ip-inner { animation: none; } }
   @keyframes blink    { 0%,100%{opacity:1} 50%{opacity:.25} }
   @keyframes hudPulse { 0%{transform:scale(1)} 40%{transform:scale(1.18)} 100%{transform:scale(1)} }
   @keyframes hudGlow  { 0%,100%{text-shadow:none} 50%{text-shadow:0 0 12px #ff5555aa} }
@@ -48,6 +58,8 @@ document.head.appendChild(styleEl);
 // Kotak dialog, typewriter, pilihan & riwayat kini ada di dialog.js
 
 // ── HUD ──────────────────────────────────────────────────────
+// Garis tepi gelap rapat + pendar lembut: terbaca di dinding krem maupun lorong gelap
+const HUD_SHADOW = '0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.55)';
 const hudEl = document.createElement('div');
 hudEl.id = 'hud';
 hudEl.style.cssText = `
@@ -60,14 +72,14 @@ hudEl.style.cssText = `
   text-align: right;
   pointer-events: none;
   z-index: 10;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+  text-shadow: ${HUD_SHADOW};
 `;
 hudEl.innerHTML = `
   <div style="position: relative;">
     <span id="hud-gain" style="position: absolute; right: 100%; margin-right: 10px; top: 0; font-weight: 700; font-size: 15px; color: #ff79c6; opacity: 0; white-space: nowrap;"></span>
-    <div id="hud-heart" style="font-weight: bold; font-size: 16px; color: #ff5555;"></div>
+    <div id="hud-heart" style="font-weight: bold; font-size: 16px; color: #ff7b86;"></div>
   </div>
-  <div id="hud-hint" style="margin-top: 6px; font-size: 13px; color: #a4a4c1; max-width: 260px; font-style: italic; line-height: 1.4;"></div>`;
+  <div id="hud-goal" style="display: flex; justify-content: flex-end; align-items: flex-start; gap: 12px; margin-top: 8px;"><div id="hud-hint" style="font-size: 13.5px; font-weight: 600; color: #f1effa; line-height: 1.45;"></div></div>`;
 document.body.appendChild(hudEl);
 
 export function updateHUD(withPulse = false) {
@@ -113,14 +125,14 @@ const clockEl = document.createElement('div');
 clockEl.id = 'hud-clock';
 clockEl.style.cssText = `
   position:absolute; top:18px; left:22px; z-index:10; pointer-events:none; display:none;
-  font-family:'Segoe UI',sans-serif; color:#e8e6f3; text-shadow:0 2px 4px rgba(0,0,0,.8);
+  font-family:'Segoe UI',sans-serif; color:#f3f1fb; text-shadow:${HUD_SHADOW};
 `;
 clockEl.innerHTML = `
   <div style="display:flex;align-items:baseline;gap:8px;">
     <span id="clk-time" style="font:700 22px ui-monospace,Consolas,monospace;letter-spacing:1px;">13:30</span>
-    <span style="font-size:11px;color:#8b8ba7;letter-spacing:1px;text-transform:uppercase;">WIB</span>
+    <span style="font-size:11px;font-weight:600;color:#dcdaea;letter-spacing:1px;text-transform:uppercase;">WIB</span>
   </div>
-  <div id="clk-sub" style="font-size:11px;color:#8b8ba7;letter-spacing:.5px;margin-top:2px;"></div>`;
+  <div id="clk-sub" style="font-size:12px;font-weight:600;color:#dcdaea;letter-spacing:.3px;margin-top:2px;"></div>`;
 document.body.appendChild(clockEl);
 const _clkTime = clockEl.querySelector('#clk-time');
 const _clkSub  = clockEl.querySelector('#clk-sub');
@@ -145,7 +157,7 @@ export function showClock(on) { clockEl.style.display = on ? 'block' : 'none'; }
 let _guideVisible = true;
 export function setGuideVisible(on) {
   _guideVisible = !!on;
-  compassEl.style.display = _guideVisible ? 'flex' : 'none';
+  showCompass(_compassHasTarget);
   if (_objectiveMarker) _objectiveMarker.visible = _guideVisible;
 }
 
@@ -177,42 +189,82 @@ export function updateFps(delta, frame, gfx) {
 }
 
 // ── Toast ─────────────────────────────────────────────────────
-const toastEl = document.createElement('div');
-toastEl.style.cssText = `
-  position: absolute;
-  bottom: 22%;
-  left: 50%;
-  transform: translateX(-50%) translateY(16px);
-  background: rgba(24, 24, 37, 0.9);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid #ff79c6;
-  border-radius: 30px;
-  padding: 10px 26px;
-  font-size: 0.95rem;
-  color: #ff79c6;
-  font-family: 'Segoe UI', sans-serif;
-  font-weight: 600;
-  opacity: 0;
-  transition: opacity 0.3s ease, transform 0.3s ease;
-  pointer-events: none;
-  z-index: 30;
-  box-shadow: 0 4px 20px rgba(255, 121, 198, 0.2);
+// Pesan yang datang berdekatan ditumpuk (terbaru di bawah), bukan saling menimpa. Paling
+// banyak dua sekaligus supaya tidak menutupi pandangan; sisanya antre sampai ada tempat.
+// Saat dialog terbuka tumpukan pindah ke atas layar agar tidak tertutup kotak dialog.
+const MAX_TOASTS = 2, MAX_WAITING = 4;
+styleEl.textContent += `
+  #toasts { position: absolute; left: 50%; bottom: calc(var(--prompt-bottom) + var(--prompt-h) + 14px); transform: translateX(-50%); z-index: 30; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(680px, calc(100vw - 32px)); }
+  body.dlg-open #toasts, body.cap-open #toasts { bottom: auto; top: 84px; }
+  body.cap-open #crosshair { visibility: hidden; } /* sedang mengelus / duduk / mengamati — tidak membidik apa pun */
+  /* Layar pendek (ponsel mendatar): di kiri, bukan di tengah — di tengah ada benda yang mau diambil atau sedang dipegang */
+  @media (max-height: 520px) { #toasts, body.dlg-open #toasts, body.cap-open #toasts { bottom: auto; top: 62px; left: 70px; transform: none; align-items: flex-start; }
+    body #toasts .toast { max-width: min(270px, 34vw); padding: 8px 14px; border-radius: 14px; font-size: .78rem; text-align: left; } }
+  @media (min-width: 641px) { html.touch #toasts { width: min(680px, calc(100vw - 372px)); } } /* di antara joystick & tombol kanan */
+  #toasts .toast { padding: 10px 24px; border-radius: 24px; border: 1px solid #ff79c6; background: rgba(22,21,34,.94);
+    color: #ff9ad5; font: 600 .95rem/1.4 'Segoe UI', sans-serif; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,.35);
+    opacity: 0; transform: translateY(14px); transition: opacity .3s ease, transform .3s ease; }
+  #toasts .toast.show { opacity: 1; transform: none; }
 `;
-document.body.appendChild(toastEl);
-let toastTimer = null;
+const toastBox = document.createElement('div');
+toastBox.id = 'toasts';
+toastBox.setAttribute('role', 'status');
+toastBox.setAttribute('aria-live', 'polite');
+document.body.appendChild(toastBox);
+const toasts = []; // { el, text, timer }
+function closeToast(t) {
+  const i = toasts.indexOf(t);
+  if (i < 0) return;
+  toasts.splice(i, 1);
+  clearTimeout(t.timer);
+  t.el.classList.remove('show');
+  setTimeout(() => t.el.remove(), 320);
+  if (waiting.length) setTimeout(nextToast, 340);
+}
+const waiting = []; // { text, duration }
+function nextToast() {
+  if (!waiting.length || toasts.length >= MAX_TOASTS) return;
+  const w = waiting.shift();
+  openToast(w.text, w.duration);
+  if (waiting.length) hurryOldest();
+}
+const TOAST_MIN = 2200; // waktu baca minimum sebelum digantikan pesan berikutnya (ms)
+/** Ada yang menunggu: pesan terlama tidak perlu menghabiskan seluruh waktunya. */
+function hurryOldest() {
+  const old = toasts[0], now = performance.now();
+  if (!old) return;
+  clearTimeout(old.timer);
+  old.timer = setTimeout(() => closeToast(old), Math.max(0, Math.min(TOAST_MIN - (now - old.at), old.until - now)));
+}
 
 export function showToast(msg, duration = 3000) {
-  // Mode dev: riwayat toast untuk tes (satu elemen toast bisa tertimpa toast berikutnya)
+  // Mode dev: riwayat toast untuk tes
   if (import.meta.env && import.meta.env.DEV) (window.__toastLog = window.__toastLog || []).push(String(msg));
-  if (toastTimer) clearTimeout(toastTimer);
-  toastEl.textContent = keyText(msg);
-  toastEl.style.opacity = '1';
-  toastEl.style.transform = 'translateX(-50%) translateY(0)';
-  toastTimer = setTimeout(() => {
-    toastEl.style.opacity = '0';
-    toastEl.style.transform = 'translateX(-50%) translateY(16px)';
-  }, duration);
+  const text = keyText(msg);
+  if (waiting.some(w => w.text === text)) return;
+  if (toasts.length >= MAX_TOASTS && !toasts.some(x => x.text === text)) {
+    waiting.push({ text, duration });
+    if (waiting.length > MAX_WAITING) waiting.shift(); // kabar terlama sudah basi
+    hurryOldest();
+    return;
+  }
+  openToast(text, duration);
+}
+function openToast(text, duration) {
+  let t = toasts.find(x => x.text === text); // pesan yang sama: perpanjang, jangan digandakan
+  if (!t) {
+    t = { el: document.createElement('div'), text, timer: null, at: performance.now(), until: 0 };
+    t.el.className = 'toast';
+    t.el.textContent = text;
+    toastBox.appendChild(t.el);
+    toasts.push(t);
+    void t.el.offsetWidth; // mulai transisi dari keadaan tersembunyi
+    t.el.classList.add('show');
+  }
+  clearTimeout(t.timer);
+  t.until = performance.now() + duration;
+  t.timer = setTimeout(() => closeToast(t), duration);
 }
 
 // ── Chapter Title Card ────────────────────────────────────────
@@ -231,13 +283,13 @@ export function showChapterCard(chapter, title, callback, duration = 2400) {
     'font-family:"Segoe UI",sans-serif;color:white;text-align:center;gap:8px;',
   ].join('');
   card.innerHTML = `
-    <p style="color:#44475a;font-size:.62rem;letter-spacing:5px;text-transform:uppercase;">
+    <p style="color:#9895b3;font-size:.68rem;letter-spacing:5px;text-transform:uppercase;">
       ${L('Surat dari M', 'Letter from M')}
     </p>
-    <p style="color:#6272a4;font-size:.7rem;letter-spacing:5px;margin-top:4px;text-transform:uppercase;">
+    <p style="color:#a9b6e3;font-size:.8rem;letter-spacing:5px;margin-top:4px;text-transform:uppercase;">
       ${typeof chapter === 'number' ? `${L('Babak', 'Chapter')} ${chapter}` : chapter}
     </p>
-    <h2 style="font-size:1.75rem;font-weight:300;letter-spacing:2px;color:#e2e2ee;margin:6px 0 0;">
+    <h2 style="font:400 clamp(1.8rem,4vw,2.7rem)/1.2 var(--display);color:#fff3e6;margin:8px 20px 0;">
       ${title}
     </h2>
     <div style="width:48px;height:1px;background:rgba(255,121,198,.3);margin-top:14px;"></div>
@@ -328,17 +380,17 @@ export function showEndingScreen(title, msg, color, controls, extras = {}) {
   const stat = (value, label, c = '#ff79c6', size = '1.8rem') => `
       <div style="text-align:center;min-width:72px;">
         <div style="font-size:${size};font-weight:700;color:${c};font-family:monospace;">${value}</div>
-        <div style="font-size:.66rem;color:#6272a4;letter-spacing:2px;margin-top:2px;text-transform:uppercase;">${label}</div>
+        <div style="font-size:.7rem;color:#a9b6e3;letter-spacing:2px;margin-top:2px;text-transform:uppercase;">${label}</div>
       </div>`;
   const sep = '<div style="width:1px;height:44px;background:#282a36;"></div>';
   const t = extras.tones;
   const ach = extras.newAchievements || [];
 
   div.innerHTML = `
-    <p style="color:#44475a;font-size:.72rem;letter-spacing:4px;text-transform:uppercase;margin-top:auto;margin-bottom:22px;text-align:center;">
+    <p style="color:#9895b3;font-size:.72rem;letter-spacing:4px;text-transform:uppercase;margin-top:auto;margin-bottom:22px;text-align:center;">
       ${L('S.M.A. Cahaya Bangsa — Hari Terakhir', 'Cahaya Bangsa High School — The Last Day')}
     </p>
-    <h1 style="font-size:clamp(1.8rem,6vw,3rem);color:${color};letter-spacing:3px;
+    <h1 style="font:400 clamp(1.9rem,6vw,3.3rem)/1.15 var(--display);color:${color};
                margin-bottom:16px;text-align:center;text-shadow:0 0 30px ${color}55;">
       ${title}
     </h1>
@@ -351,17 +403,17 @@ export function showEndingScreen(title, msg, color, controls, extras = {}) {
       <div style="text-align:center;">
         <div style="font-size:2.6rem;font-weight:900;color:${color};font-family:monospace;
                     text-shadow:0 0 20px ${color}88;">${grade.label}</div>
-        <div style="font-size:.7rem;color:#6272a4;letter-spacing:2px;margin-top:2px;">${grade.desc}</div>
+        <div style="font-size:.72rem;color:#a9b6e3;letter-spacing:1.5px;margin-top:2px;">${grade.desc}</div>
       </div>
       ${sep}
       ${stat(ap, L('Poin afeksi', 'Affection'))}
       ${sep}
-      ${stat(gameState.secretItemFound ? '✓' : '✗', L('Surat rahasia', 'Secret letter'), gameState.secretItemFound ? '#bd93f9' : '#44475a')}
+      ${stat(gameState.secretItemFound ? '✓' : '✗', L('Surat rahasia', 'Secret letter'), gameState.secretItemFound ? '#bd93f9' : '#8a88a6')}
       ${extras.memoriesTotal ? sep + stat(`${extras.memories || 0}/${extras.memoriesTotal}`, L('Kenangan', 'Memories'), '#f1c27d') : ''}
     </div>
 
     ${extras.playTime || t ? `
-    <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:.8rem;color:#8b8ba7;letter-spacing:.5px;margin-bottom:16px;">
+    <div style="display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:.82rem;color:#aaa8c2;letter-spacing:.5px;margin-bottom:16px;">
       ${extras.playTime ? `<span>⏱ ${L('Waktu bermain', 'Play time')} <b style="color:#e8e6f3">${extras.playTime}</b></span>` : ''}
       ${t ? `<span>💬 ${L('Pilihan', 'Choices')}
         <b style="color:#ff79c6">${t.warm} ${L('hangat', 'warm')}</b> ·
@@ -377,7 +429,7 @@ export function showEndingScreen(title, msg, color, controls, extras = {}) {
     </div>` : ''}
 
     ${extras.endingsTotal ? `
-    <p style="font-size:.8rem;color:#8b8ba7;letter-spacing:1px;margin:0 0 22px;text-align:center;">
+    <p style="font-size:.82rem;color:#aaa8c2;letter-spacing:1px;margin:0 0 22px;text-align:center;">
       ${extras.isNew ? '<span style="color:' + color + ';font-weight:700;">' + L('✦ Ending baru terbuka!', '✦ New ending unlocked!') + '</span> · ' : ''}
       ${L('Galeri ending', 'Ending gallery')}: ${extras.endingsUnlocked}/${extras.endingsTotal}
     </p>` : ''}
@@ -429,38 +481,49 @@ export function showEndingScreen(title, msg, color, controls, extras = {}) {
 }
 
 // ── Compass & Marker 3D ───────────────────────────────────────
+// Kompas & jaraknya berdampingan dengan teks tujuan (kanan atas): arah, jarak, dan
+// apa yang dituju terbaca sekali lihat, dan bagian bawah layar bebas untuk prompt.
 const compassEl = document.createElement('div');
 compassEl.id = 'compass';
 compassEl.style.cssText = `
-  position: fixed;
-  bottom: 26px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  flex: none;
+  width: 58px;
+  text-align: center;
   pointer-events: none;
-  z-index: 20;
   transition: opacity .25s ease;
 `;
 compassEl.innerHTML = `
   <svg id="compass-svg" width="42" height="42" viewBox="-19 -19 38 38"
     style="filter: drop-shadow(0 0 8px #ff79c6bb); transition: opacity .3s;">
-    <circle r="17" fill="none" stroke="#2a2a44" stroke-width="2"/>
+    <circle r="17" fill="rgba(18,12,28,.62)" stroke="rgba(255,255,255,.34)" stroke-width="1.6"/>
     <polygon id="compass-arrow" points="0,-13 4,5 0,2 -4,5" fill="#ff79c6" style="transform-origin: 0px 0px; transition: transform 0.1s ease-out;"/>
-    <circle r="2.5" fill="#1a1a2e"/>
+    <circle r="2.2" fill="#1a1a2e"/>
   </svg>
-  <div id="compass-dist" style="font-size: 11px; color: #ff79c6; font-family: monospace; font-weight: bold; letter-spacing: .5px;"></div>
+  <div id="compass-dist" style="font-size: 12px; line-height: 1.2; color: #ff9ad5; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;"></div>
 `;
-document.body.appendChild(compassEl);
+document.getElementById('hud-goal').appendChild(compassEl);
 
 const _markerMat = new THREE.MeshStandardMaterial({
   color: 0xff79c6, 
   emissive: 0xff79c6, 
   emissiveIntensity: 1.2, 
   side: THREE.DoubleSide,
+  transparent: true,
 });
+// Memudar bila dekat (m) DAN sedang ditatap (sudut dari tengah layar, rad); di tepi pandangan ia
+// tetap menunjuk — cerita dimulai hanya ±1 m dari catatan pertama. Sangat dekat = selalu hilang.
+const MARKER_NEAR = [1.7, 2.7], MARKER_GAZE = [0.38, 0.63], MARKER_TOUCH = [0.5, 0.8];
+const _toMarker = new THREE.Vector3(), _gaze = new THREE.Vector3();
+function markerOpacity(at) {
+  const { smoothstep } = THREE.MathUtils;
+  const d = _toMarker.subVectors(at, camera.position).length();
+  const away = _toMarker.angleTo(camera.getWorldDirection(_gaze));
+  return Math.max(smoothstep(d, ...MARKER_NEAR), smoothstep(away, ...MARKER_GAZE)) * smoothstep(d, ...MARKER_TOUCH);
+}
 
 export let _objectiveMarker = null;
 export let _markerBaseY = 2.2;
@@ -515,7 +578,10 @@ export function updateMarkerAnimation(time) {
   if (!_objectiveMarker) return;
   // Hormati Pengaturan → "Kompas & penanda tujuan": sebelumnya baris ini
   // menimpa visible tiap frame sehingga penanda tetap muncul walau dimatikan.
-  _objectiveMarker.visible = _guideVisible && !document.body.classList.contains('photo-mode');
+  // Dari dekat cincinnya memenuhi layar dan menutupi benda yang ditunjuknya → memudar
+  const seen = _markerMat.opacity = markerOpacity(_objectiveMarker.position);
+  _objectiveMarker.scale.setScalar(THREE.MathUtils.clamp(_toMarker.length() / 2.4, 0.4, 1)); // ukuran di layar tidak membengkak dari dekat
+  _objectiveMarker.visible = _guideVisible && seen > 0.01 && !document.body.classList.contains('photo-mode');
   _objectiveMarker.position.y = _markerBaseY + Math.sin(time * 3.5) * 0.12;
   _objectiveMarker.rotation.y = time * 1.5;
 }
@@ -528,6 +594,13 @@ const _compassSvg   = compassEl.querySelector('#compass-svg');
 const _compassDist  = compassEl.querySelector('#compass-dist');
 const _compassArrow = compassEl.querySelector('#compass-arrow');
 let _lastCompassText = null;
+let _compassHasTarget = true;
+/** Tanpa tujuan (Jalan-jalan Sore) atau panduan dimatikan, kompas tidak memakan tempat di samping teks. */
+function showCompass(hasTarget) {
+  _compassHasTarget = hasTarget;
+  const d = _guideVisible && hasTarget ? 'flex' : 'none';
+  if (compassEl.style.display !== d) compassEl.style.display = d;
+}
 
 /**
  * @param {THREE.Object3D} playerGroup
@@ -535,8 +608,9 @@ let _lastCompassText = null;
  * @param {{x:number,z:number}|null} target
  */
 export function updateCompass(playerGroup, controls, target) {
+  showCompass(!!target);
   if (!target || !controls.isLocked) {
-    _compassSvg.style.opacity = '0.2';
+    _compassSvg.style.opacity = '0.35';
     if (_lastCompassText !== '') { _compassDist.textContent = ''; _lastCompassText = ''; }
     return;
   }

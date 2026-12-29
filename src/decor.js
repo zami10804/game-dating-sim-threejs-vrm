@@ -11,6 +11,7 @@ import { CORRIDOR, WALL_THICKNESS, CORRIDOR_DOOR_SLOTS, CLASS_NAMES } from './en
 import { addWorldObstacle } from './collision.js';
 import {
   classPlateTexture, posterTexture, corkboardTexture, lockerTexture, woodTexture, canvasTexture,
+  rng,
 } from './textures.js';
 import { LOCKED_DOORS } from './floorplan.js';
 import { L } from './i18n.js';
@@ -34,8 +35,8 @@ const M = {
   binYellow:  new THREE.MeshStandardMaterial({ color: 0xe0b020, roughness: 0.55 }),
   pot:        new THREE.MeshStandardMaterial({ color: 0xb3573a, roughness: 0.8 }),
   soil:       new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 1 }),
-  leaf:       new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.8 }),
-  leaf2:      new THREE.MeshStandardMaterial({ color: 0x4c9a3e, roughness: 0.8 }),
+  leaf:       new THREE.MeshStandardMaterial({ color: 0x3f8a3c, roughness: 0.6, side: THREE.DoubleSide }),
+  leaf2:      new THREE.MeshStandardMaterial({ color: 0x6fae4c, roughness: 0.6, side: THREE.DoubleSide }),
   red:        new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.4, metalness: 0.2 }),
   black:      new THREE.MeshStandardMaterial({ color: 0x18181c, roughness: 0.5 }),
   frame:      new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.6 }),
@@ -160,19 +161,41 @@ function bins(g, z) {
 // ── Tanaman pot ────────────────────────────────────────────────────
 const potGeo = new THREE.CylinderGeometry(0.2, 0.15, 0.4, 14);
 const soilGeo = new THREE.CircleGeometry(0.19, 14);
-const leafGeo = new THREE.SphereGeometry(0.16, 8, 6);
+/** Rumpun daun: helai pipih meruncing yang melengkung keluar dari tengah pot. */
+function foliageGeometry(blades, seed) {
+  const r = rng(seed), pos = [], idx = [], SEG = 6;
+  for (let b = 0; b < blades; b++) {
+    const ring = b / blades;                                 // 0 = tengah (tegak) … 1 = tepi (rebah)
+    const yaw = b * 2.39996 + (r() - 0.5) * 0.5;             // sudut emas: menyebar merata
+    const len = 0.66 - ring * 0.2 + (r() - 0.5) * 0.1, wid = 0.034 + r() * 0.012;
+    const lean = 0.08 + ring * 0.55, curl = 0.5 + ring * 0.75 + r() * 0.25;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw), base = pos.length / 3;
+    let out = 0.02 + ring * 0.07, y = 0.38;
+    for (let i = 0; i <= SEG; i++) {
+      const t = i / SEG, a = lean + curl * t * t;            // sudut dari tegak lurus
+      if (i) { out += Math.sin(a) * len / SEG; y += Math.cos(a) * len / SEG; }
+      const hw = wid * Math.pow(Math.sin(Math.PI * (0.16 + 0.84 * t)), 0.75) + 0.0015;
+      const fold = hw * 0.45;                                // tulang daun lebih rendah dari tepinya
+      for (const s of [-1, 0, 1]) pos.push(dx * out + dz * hw * s, y - (s === 0 ? fold : 0), dz * out - dx * hw * s);
+      if (i) for (const k of [0, 1]) { const p = base + (i - 1) * 3 + k, q = p + 3; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const foliageA = foliageGeometry(17, 5), foliageB = foliageGeometry(13, 9);
 function plant(g, x, z, s = 1) {
   const pg = new THREE.Group();
   pg.add(mesh(potGeo, M.pot, 0, 0.2, 0));
   const soil = mesh(soilGeo, M.soil, 0, 0.39, 0, false);
   soil.rotation.x = -Math.PI / 2;
   pg.add(soil);
-  const leaves = [[0, 0.62, 0, 1.2], [0.1, 0.82, 0.06, 0.9], [-0.1, 0.78, -0.05, 0.95], [0.02, 1.0, -0.04, 0.8], [-0.06, 0.55, 0.11, 0.85]];
-  leaves.forEach(([lx, ly, lz, ls], i) => {
-    const l = mesh(leafGeo, i % 2 ? M.leaf2 : M.leaf, lx, ly, lz);
-    l.scale.set(ls, ls * 1.35, ls);
-    pg.add(l);
-  });
+  pg.add(mesh(foliageA, M.leaf, 0, 0, 0), mesh(foliageB, M.leaf2, 0, 0, 0));
+  pg.rotation.y = z * 1.7; // tiap pot menghadap berbeda
   pg.scale.setScalar(s);
   pg.position.set(x, 0, z);
   g.add(pg);

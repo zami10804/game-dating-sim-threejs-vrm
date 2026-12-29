@@ -27,10 +27,13 @@ dev server dan browser untuk melihat hasilnya.
   **Buku Harian** (J). Petunjuk gembok juga bisa diintip lewat jendela.
 - **Oyen si kucing sekolah** (`src/kucing.js`): berjemur di bangku teras pada
   Babak 1 (terlihat dari jendela XI-B), lalu tidur di lorong pada Babak 2–3.
-  Bisa dielus (dengkuran, renungan, pencapaian), dan Mika ikut berkomentar.
-  **Misi Oyen**: minta ikan ke Bu Sri di kantin, berikan ke Oyen → ia makan lalu
-  **mengikutimu** ±75 detik (berjalan dengan empat kaki). Bila ia ikut, Oyen
-  tidur di dekat bangku taman di epilog dan Mika membicarakannya.
+  Bisa dielus (Cuking membungkuk dan tangannya mengusap punggung Oyen; ada
+  dengkuran, renungan, pencapaian), dan Mika ikut berkomentar.
+  **Misi Oyen**: minta ikan ke Bu Sri di kantin, berikan ke Oyen → ia merunduk
+  makan dari piringnya lalu **mengikutimu** ±75 detik (berjalan dengan empat
+  kaki). Setelah itu ia berjalan pulang ke tempat tidurnya lewat jejaknya
+  sendiri. Bila sempat ikut, di epilog Oyen tidur di rumput depan bangku taman;
+  kamera meliriknya saat ia disebut.
 - **HP & titipan teman** (`src/phone.js`, tombol **H** atau ikon HP di kiri atas):
   HP bergetar saat pesan masuk. Tiga titipan kecil yang memakan waktu cerita:
   **Nadia** minta foto mading OSIS (Mode Foto, P), **Sinta** lupa mematikan lampu
@@ -111,9 +114,18 @@ dev server dan browser untuk melihat hasilnya.
     otomatis kembali ke mata Cuking saat dialog atau adegan;
   - animasi jalan/lari/duduk memakai animator kode yang sama dengan Mika
     (`src/animator.js`).
-- **Tangan yang bereaksi** (`src/hands.js`): tangan meraih gagang pintu dan
-  kenangan, memegang catatan "M" dan surat bersegel saat dibaca, dan
-  menggenggam tangan Mika di Best End.
+- **Tangan yang bereaksi** (`src/hands.js`, `src/hand-rig.js`): tangan di kamera
+  adalah lengan model Cuking sendiri (jaket, sarung tangan & warnanya ikut),
+  memegang gagang sebelum pintunya berayun lalu ikut menariknya (Cuking mundur
+  selangkah bila berdiri terlalu rapat di depan pintu), serta mengambil catatan "M" dan surat
+  bersegel dari tempatnya lalu menjepitnya dengan dua tangan saat dibaca.
+  Kenangan (foto, gantungan kunci, kertas skor, kupon) diangkat dari meja dan
+  diperlihatkan di tangan selama dialognya. Bila model Cuking gagal dimuat,
+  tangan sederhana menggantikannya.
+- **Bergandengan di Best End** (`src/handhold.js`): tangan Mika & Cuking dibawa
+  ke satu titik temu di dunia, jadi genggamannya nyata dari sudut mana pun.
+  Kamera mendekat ke kedua tangan, di atas kotak dialog, lalu kembali ke mata
+  Cuking.
 - **Suasana mengikuti jam cerita** (`src/scenery.js`):
   - 13.30 terang → 15.00 keemasan: warna & arah matahari, langit,
     berkas cahaya berdebu dari jendela;
@@ -209,7 +221,8 @@ dev server dan browser untuk melihat hasilnya.
   balasan (tersimpan, bisa diunduh sebagai .txt, tampil di kartu True End).
 - **Mode Minigame** di layar judul: memainkan ulang Engklek, SOS, Gembok
   (kode acak), Labirin 2D (peta acak setiap main) dan Congklak tanpa cerita,
-  dengan rekor tersimpan.
+  dengan rekor tersimpan. Bisa keluar kapan saja (**ESC**, tombol **✕ Keluar**,
+  atau B di gamepad); permainan yang ditinggalkan tidak dicatat di rekor.
 - **Tingkat kesulitan minigame** (Pengaturan): Cerita / Normal / Tantangan.
   Bila kalah, muncul pilihan **Coba lagi**, **Minta bantuan Mika** (lebih
   mudah), atau **Lewati**.
@@ -245,7 +258,7 @@ dev server dan browser untuk melihat hasilnya.
   langkah kaki CC0** dari Kenney "Impact Sounds" (`public/audio/steps/`, ±71 KB,
   lisensi disertakan). Bila rekaman gagal dimuat atau tidak bisa didekode
   browser, langkah kembali memakai sintesis.
-  - kelas: detak jam dinding; lorong: langkah bergema; kantin: dengung kulkas;
+  - kelas: detak jam dinding (sunyi bila jamnya berhenti di New Game+); lorong: langkah bergema; kantin: dengung kulkas;
     taman & halaman: angin + kicau burung; langkah berbeda di keramik, teraso,
     paving dan rumput (satu set rekaman lantai keras diolah berbeda per lantai,
     rumput punya rekamannya sendiri);
@@ -272,7 +285,13 @@ dev server dan browser untuk melihat hasilnya.
 
   Setelah setiap minigame ada pilihan reaksi (0–5 poin) yang tidak dihitung
   sebagai jawaban dingin.
-- **Tes otomatis** (`npm test`): 12 suite end-to-end di browser sungguhan,
+- **Layar pembuka** (`src/title-scene.js`): latar judul, cutscene, dan intro adalah
+  ruang kelas XI-B yang sungguhan, digambar langsung oleh game (bukan gambar
+  tempelan). Judul menampilkan surat bertanda M dan seseorang di jendela pada
+  cahaya sore; cutscene berpindah dari cahaya ponsel ke kelas lalu ke surat;
+  intro memakai surat itu sebagai latar, dan kamera meluncur masuk ke mata Cuking
+  saat cerita dimulai. Suasananya berubah setelah True End.
+- **Tes otomatis** (`npm test`): 15 suite end-to-end di browser sungguhan,
   termasuk **regresi visual** (enam sudut pandang dibandingkan dengan gambar acuan).
 
 ## Alur cerita
@@ -322,7 +341,7 @@ Angka ambang ada di `RULES` (`src/state.js`).
 | M | Denah sekolah |
 | P | Mode Foto (Q/E atau roda mouse = zoom, V = sudut kamera) |
 | L / Tab | Riwayat dialog (juga saat menjelajah & saat gembok) |
-| ESC | Menu jeda |
+| ESC | Menu jeda (di Mode Minigame: keluar ke daftar minigame) |
 | **Gamepad** | Stik kiri jalan (dorong penuh / LT = lari), stik kanan lihat, A interaksi, X kamera, Y riwayat, B kembali/tutup, Start jeda |
 | **Dialog:** E / Spasi / Enter / klik teks | Lanjut (atau tampilkan teks penuh) |
 | Q / Backspace / ← | Kembali ke baris sebelumnya |
@@ -352,7 +371,7 @@ kontrol sentuh di laptop.
 ## Tes otomatis
 
 ```bash
-npm test                    # semua suite (±17 menit)
+npm test                    # semua suite (±18 menit)
 npm test -- movement touch  # hanya suite tertentu
 SHOTS=1 npm test            # sekaligus simpan screenshot ke tests/screenshots/
 npm test -- regresi         # regresi visual saja
@@ -377,6 +396,9 @@ Bila browser tidak ditemukan, set `CHROME_PATH` ke lokasi `chrome.exe`/`msedge.e
 | `10-fitur` | Denah (M), Oyen, suara mengikuti ruangan, congklak lawan Rara, log playtest, Pilih Babak, Galeri Alur & Musik, balasan surat M, Jalan-jalan Sore (uji banjir: tidak ada celah dinding dari halaman ke dalam gedung, keluar lewat pintu ujung, bunyi langkah per permukaan, bayangan halaman, culling isi ruangan, 6 sudut halaman) |
 | `11-regresi-visual` | Enam sudut pandang tetap (kelas XI-B, Mika berseragam Kamis, lorong, kantin, lapangan, depan sekolah) dibandingkan piksel demi piksel di browser dengan `tests/visual-baseline/`. HUD disembunyikan, gambar diperkecil ke 192×108, batas 1,5% piksel berbeda / rata-rata 5. Bila acuan belum ada, suite membuatnya. Saat gagal (atau dengan `VISUAL_SAVE=1`), gambar sekarang & peta beda disimpan di `tests/screenshots/visual/`. Selama pengambilan gambar Mika & kipas angin dibekukan dan jam cerita dikunci agar hasilnya stabil. Acuan bergantung pada GPU/driver, jadi buat ulang di mesin yang dipakai menguji |
 | `12-kehidupan-sekolah` | Seragam Kamis (batik/kardigan/asli), penanda tujuan 3D mengikuti pengaturan panduan, pengumuman Pak Darto, langkah rekaman CC0, suara bicara tokoh, bilah sinematik pilihan penting, overlay FPS, siswa VRM per kelas (dimuat bertahap) + menyapa siswa, Mika menunggu & tersipu, HP + tiga titipan, misi Oyen, papan "Siapa M?", Jalan-jalan bersama Mika + album + menyusul, culling lorong dari halaman |
+| `13-stabilitas` | Tidak ada penghalang tak terlihat, daun pintu terbuka menahan pemain, tanpa bunyi langkah saat mendorong dinding, detak jam mengikuti jarumnya, konteks grafis terputus & browser tanpa WebGL 2, pesan paling banyak dua sekaligus (sisanya antre), penanda tujuan memudar bila ditatap dari dekat, tinggi kotak dialog tetap, Mika memberi jalan & berputar halus, Oyen berjalan pulang, keluar dari kelima minigame, konfirmasi hapus foto, draf balasan surat, HUD labirin di layar sentuh |
+| `14-pembuka` | Layar judul & HUD bawah di lima ukuran layar: tidak ada yang bertumpuk atau keluar layar, satu tombol utama, kamera judul tidak menggeser pemain, Mika kembali ke bangkunya, prompt interaksi di bawah tengah |
+| `15-tangan` | Tangan di kamera = lengan model Cuking dengan warna jaketnya, catatan berpindah dari meja ke tangan tanpa sempat hilang, ibu jari di muka & jari di balik kertas, kertas tidak tertutup kotak dialog (termasuk di layar ponsel), pintu menunggu tangan di gagangnya, pintu belakang tidak menembus kamera walau dibuka dari jarak rapat, kenangan berpindah dari meja ke tangan, telapak menempel di punggung Oyen, Oyen makan dari piringnya & tetap di taman saat ending, tangan sederhana bila model Cuking gagal dimuat |
 
 Tes menunggu kondisi, bukan jeda tetap: sebelum menekan E, tes memanggil
 `p.waitInteraction('npc')` (`tests/lib.mjs`), yang menunggu sampai prompt
@@ -489,7 +511,8 @@ Untuk mengganti model:
 
 Pose dan animasi di `animator.js` (duduk, berdiri, berjalan, melambai,
 menggenggam tangan, meraih, membaca kertas) disusun per tulang lewat kode,
-tanpa file motion capture, dan disetel untuk model
+tanpa file motion capture (genggaman tangan & lengan orang pertama memakai IK
+dua ruas di `hand-rig.js`), dan disetel untuk model
 **VRM 0.x** dari VRoid (menghadap -Z, dengan ekspresi Joy/Sorrow/Angry/Fun/
 Surprised dan mulut A/I/O). Model lain dengan proporsi berbeda mungkin perlu
 menyetel ulang sudut di `STAND_POSE`, `SIT_POSE`, `CLIPS` dan `OVERLAYS`.
@@ -497,6 +520,13 @@ menyetel ulang sudut di `STAND_POSE`, `SIT_POSE`, `CLIPS` dan `OVERLAYS`.
 Seragam Kamis (`src/uniform.js`) memakai koordinat atlas tekstur model Mika ini
 (`JACKET_RECT`, `TOP_RECT`). Bila model Mika diganti, sesuaikan koordinatnya
 atau pilih *Pengaturan → Pakaian Mika → Pakaian asli model*.
+
+## Huruf
+
+Judul, kartu babak, dan ending memakai **Yeseva One** (© The Yeseva One Project
+Authors, lisensi SIL Open Font License 1.1). Berkasnya disimpan di
+`public/fonts/` bersama lisensinya, jadi game tidak memuat apa pun dari situs lain.
+Segel lilin M dan ikon menu adalah gambar vektor (SVG) di `index.html`.
 
 ## Audio
 
@@ -519,11 +549,12 @@ fall-in-love-web/
 ├── tests/                   # tes end-to-end (npm test)
 │   ├── run.mjs              # menyalakan Vite + browser, menjalankan suite
 │   ├── lib.mjs              # helper tes
-│   ├── suites/              # 01-movement … 12-kehidupan-sekolah
+│   ├── suites/              # 01-movement … 15-tangan
 │   └── visual-baseline/     # gambar acuan regresi visual
 ├── model-source/            # model VRM asli + skrip kompresi (tidak di-deploy)
 ├── public/models/           # mika.vrm, cuking.vrm, rara.vrm — model yang dimuat game
 │   └── siswa/               # 14 avatar siswa (g … z.vrm, tekstur 512 px)
+├── public/fonts/            # Yeseva One (huruf judul, 17 kB) + lisensinya
 ├── public/audio/steps/      # 10 rekaman langkah CC0 (Kenney) + lisensinya
 └── src/
     ├── main.js              # titik masuk: menyambungkan modul + main loop
@@ -535,6 +566,7 @@ fall-in-love-web/
     ├── device.js            # deteksi layar sentuh
     ├── i18n.js              # bahasa (Indonesia / English)
     ├── menu.js              # menu jeda, pengaturan, galeri (ending, pencapaian, foto, alur, musik), Pilih Babak, Mode Minigame
+    ├── title-scene.js       # adegan 3D di balik judul, cutscene & intro (sudut kamera, jam, Mika di jendela)
     ├── intro.js             # layar intro "Surat dari M"
     ├── session.js           # status sesi bersama antar modul
     ├── dialog.js            # UI dialog: pilihan, Kembali, Riwayat, Auto/Skip
@@ -547,7 +579,9 @@ fall-in-love-web/
     ├── npc.js               # Mika (VRM): animasi, ekspresi, gerak bibir, berjalan, menoleh
     ├── cuking.js            # tubuh Cuking (VRM): orang pertama/ketiga, duduk, bayangan
     ├── animator.js          # animasi berbasis kode untuk Mika & Cuking
-    ├── hands.js             # tangan orang pertama: meraih, memegang kertas, menggenggam
+    ├── hands.js             # tangan orang pertama: meraih, memegang gagang, kertas & kenangan, mengelus
+    ├── hand-rig.js          # rangka lengan & jari: IK, bentuk jari, lengan yang dipotong dari model
+    ├── handhold.js          # genggaman Mika & Cuking di bangku taman (Best End)
     ├── audio.js             # musik, efek suara, suasana per lokasi
     ├── ui.js                # prompt, HUD, jam, toast, kompas, kartu babak, layar ending, FPS
     ├── scene.js             # scene, kamera, renderer, pencahayaan, kualitas grafis
@@ -556,7 +590,7 @@ fall-in-love-web/
     ├── exterior.js          # halaman sekolah, atap, pagar, kubah langit, rintangan halaman (Jalan-jalan Sore)
     ├── scenery.js           # jam cerita → cahaya & langit; kaca jendela, jam dinding, papan tulis, berkas cahaya
     ├── decor.js             # dekorasi lorong: papan nama kelas, loker, mading, poster, piala
-    ├── textures.js          # tekstur buatan kode (kayu, keramik, teraso, poster, mading)
+    ├── textures.js          # tekstur buatan kode (kayu, keramik, teraso, rumput, paving, poster, mading)
     ├── atmosphere.js        # taman: rumput bergoyang, daun gugur, pegunungan, gedung jauh
     ├── post.js              # bloom + color grading per lokasi (grafis Tinggi)
     ├── locations.js         # taman belakang, kantin, langit senja
@@ -593,7 +627,7 @@ Contoh:
 - `__game.state`, `__game.ap`, `__game.mika`, `__game.clock`, `__game.checkpoint`
 - `__game.speed`, `__game.running`, `__game.speeds` (kecepatan jalan/lari)
 - `__game.achievements`, `__game.minigameStats`, `__game.graphics`, `__game.summary`
-- `__game.cuking`, `__game.view`, `__game.hands` (tubuh Cuking, mode kamera, tangan)
+- `__game.cuking`, `__game.view`, `__game.hands`, `__game.handHold` (tubuh Cuking, mode kamera, tangan, genggaman)
 - `__game.daylight`, `__game.board`, `__game.post`, `__game.atmosphere` (suasana & efek)
 - `__game.teleport(-3.8, 20)`
 - `__game.switchState('EPILOG_TAMAN')`

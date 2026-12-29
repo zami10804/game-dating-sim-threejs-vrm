@@ -4,6 +4,8 @@
 // Lorong Gedung Tua & tangga belum dipakai (cadangan pengembangan).
 import * as THREE from 'three';
 import { createWindow, createWallClock, createSunBeams } from './scenery.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ceilingTexture, grassTexture, pavingTexture, woodTexture, rng } from './textures.js';
 
 function box(w, h, d, mat, x, y, z) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -58,7 +60,7 @@ export function createCanteen(text = {}) {
   const fMat  = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.55 });
   const wMat  = new THREE.MeshStandardMaterial({ color: 0xf1e7cf, roughness: 0.9 });
   const dado  = new THREE.MeshStandardMaterial({ color: 0x5f8f6e, roughness: 0.8 });
-  const cMat  = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 1.0 });
+  const cMat  = new THREE.MeshStandardMaterial({ map: ceilingTexture(W, D, 'kantin'), roughness: 1.0 });
   const tMat  = new THREE.MeshStandardMaterial({ color: 0xd8c39a, roughness: 0.55 });
   const legM  = new THREE.MeshStandardMaterial({ color: 0x2b2b30, roughness: 0.4, metalness: 0.6 });
   const benM  = new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.6 });
@@ -112,19 +114,27 @@ export function createCanteen(text = {}) {
   g.add(box(5.2, 1.0, 0.7, ctrM, 3.9, 0.5, zMax - 0.75));
   g.add(box(5.3, 0.05, 0.8, topM, 3.9, 1.02, zMax - 0.75));
   g.add(box(2.4, 0.45, 0.55, glass, 2.6, 1.27, zMax - 0.78));
-  const foodColors = [0xc98a3a, 0xe0a54a, 0xb5742e, 0xd9b36a];
-  for (let i = 0; i < 10; i++) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.1),
-      new THREE.MeshStandardMaterial({ color: foodColors[i % 4], roughness: 0.8 }));
-    m.position.set(1.6 + (i % 5) * 0.48, 1.08 + Math.floor(i / 5) * 0.08, zMax - 0.85 + (i % 2) * 0.12);
-    m.rotation.y = (i * 0.7) % 1;
-    g.add(m);
+  const foodMats = [0xc98a3a, 0xe0a54a, 0xb5742e, 0xd9b36a].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  const bakwan = new THREE.SphereGeometry(0.085, 9, 6).scale(1, 0.42, 0.8), tempe = new THREE.BoxGeometry(0.17, 0.035, 0.11);
+  // Dua nampan di atas konter; tiap gorengan bertumpu di nampannya (tidak ada yang melayang)
+  for (const [n, tx] of [2.02, 3.18].entries()) {
+    g.add(box(1.04, 0.012, 0.44, legM, tx, 1.051, zMax - 0.78));
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(n ? tempe : bakwan, foodMats[(i + n) % 4]);
+      m.position.set(tx - 0.36 + (i % 4) * 0.24, 1.057 + (n ? 0.0175 : 0.034), zMax - 0.88 + Math.floor(i / 4) * 0.2);
+      m.rotation.y = ((i * 0.7) % 1) - 0.4;
+      m.castShadow = m.receiveShadow = true;
+      g.add(m);
+    }
   }
   // Termos es teh & gelas
   const thermo = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 16),
     new THREE.MeshStandardMaterial({ color: 0xd94f4f, roughness: 0.5 }));
   thermo.position.set(5.9, 1.3, zMax - 0.75);
   g.add(thermo);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.06, 16), topM);
+  lid.position.set(5.9, 1.575, zMax - 0.75);
+  g.add(lid, box(0.05, 0.05, 0.08, topM, 5.9, 1.14, zMax - 0.94)); // tutup & keran
 
   // Papan menu di atas konter
   const title = text.menuTitle || 'KANTIN BU SRI';
@@ -145,18 +155,34 @@ export function createCanteen(text = {}) {
 
   // Kulkas minuman (pintu kaca bercahaya)
   g.add(box(0.8, 1.9, 0.7, new THREE.MeshStandardMaterial({ color: 0xe8e8ec, roughness: 0.4 }), 7.75, 0.95, zMax - 0.5));
+  // Isi kulkas digambar di pintunya (botol 3D di balik panel ini dulu tidak pernah terlihat)
+  const fridgeTex = canvasTex(192, 464, (c, w, h) => {
+    const bg = c.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#dcebf0'); bg.addColorStop(1, '#a9c3cd');
+    c.fillStyle = bg; c.fillRect(0, 0, w, h);
+    const drinks = ['#d8435f', '#3f9f57', '#e08a2c', '#3b7fc4', '#7a4a2a', '#e8d9a0'];
+    const rows = 4, rh = h / rows;
+    for (let r = 0; r < rows; r++) {
+      const floor = (r + 1) * rh - 12;
+      for (let k = 0; k < 6; k++) {
+        const x = 12 + k * 29, bw = 22, bh = r % 2 ? 62 : 80, col = drinks[(k + r * 2) % drinks.length];
+        c.fillStyle = 'rgba(40,60,70,.25)'; c.fillRect(x + 3, floor - bh, bw, bh);
+        c.fillStyle = col; c.beginPath(); c.roundRect(x, floor - bh, bw, bh, 5); c.fill();
+        if (!(r % 2)) { c.fillRect(x + 7, floor - bh - 13, 8, 14); c.fillStyle = '#f4f4f4'; c.fillRect(x + 6, floor - bh - 17, 10, 6); } // leher & tutup botol
+        c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(x, floor - bh * 0.62, bw, bh * 0.26); // label
+        c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x + 3, floor - bh + 5, 3, bh - 12);   // kilau
+      }
+      c.fillStyle = '#7e959e'; c.fillRect(0, floor, w, 5);                                       // rak
+    }
+    c.fillStyle = 'rgba(255,255,255,.13)';                                                       // pantulan kaca
+    c.beginPath(); c.moveTo(20, 0); c.lineTo(78, 0); c.lineTo(8, h); c.lineTo(-50, h); c.fill();
+    c.strokeStyle = '#5b6a72'; c.lineWidth = 8; c.strokeRect(0, 0, w, h);
+  });
   const fridgeFront = box(0.62, 1.5, 0.02,
-    new THREE.MeshStandardMaterial({ color: 0xdff4ff, emissive: 0xbfe6ff, emissiveIntensity: 0.6, roughness: 0.1 }),
+    new THREE.MeshStandardMaterial({ map: fridgeTex, emissive: 0xffffff, emissiveMap: fridgeTex, emissiveIntensity: 0.35, roughness: 0.15 }),
     7.75, 1.05, zMax - 0.86);
   fridgeFront.castShadow = false;
-  g.add(fridgeFront);
-  const bottleColors = [0xff5c7a, 0x6ad37a, 0xffb347, 0x4fa3ff];
-  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8),
-      new THREE.MeshStandardMaterial({ color: bottleColors[(r + k) % 4], roughness: 0.3 }));
-    b.position.set(7.53 + k * 0.145, 0.55 + r * 0.42, zMax - 0.82);
-    g.add(b);
-  }
+  g.add(fridgeFront, box(0.03, 0.4, 0.04, legM, 7.41, 1.05, zMax - 0.875)); // gagang pintu
 
   // Jam dinding di dinding selatan (jarum mengikuti jam cerita)
   const clock = createWallClock(0.28);
@@ -195,6 +221,8 @@ export const FIELD_BENCHES = [
   { x:  3.5, z: FIELD.centerZ + 3 },
 ];
 export const MIKA_BENCH = FIELD_BENCHES[0];
+/** Epilog: Oyen meringkuk di rumput di depan bangku itu — terlihat dari tempat duduk, tidak terhalang Mika. */
+export const OYEN_GARDEN_SPOT = { x: MIKA_BENCH.x + 0.15, z: MIKA_BENCH.z - 1.15 };
 
 export const FIELD_TREES = [
   [-10, FIELD.centerZ - 10], [-10, FIELD.centerZ], [-10, FIELD.centerZ + 10],
@@ -207,22 +235,66 @@ export const FIELD_OBSTACLES = [
   ...FIELD_TREES.map(([x, z]) => [x - 0.3, x + 0.3, z - 0.3, z + 0.3]),
 ];
 
+// ── Bunga di sepanjang jalur: tangkai, dua daun, kelopak & putik (InstancedMesh per warna) ──
+function flowerGeometry(petalColor, coreColor) {
+  const geos = [], c = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const add = (geo, color, x, y, z, rx, ry, rz, sx, sy, sz) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz)));
+    c.set(color);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    g.deleteAttribute('uv');
+    geos.push(g);
+  };
+  add(new THREE.CylinderGeometry(0.005, 0.007, 0.3, 5), 0x3f7a30, 0, 0.15, 0, 0, 0, 0, 1, 1, 1);
+  for (const s of [0, 2.4]) add(new THREE.SphereGeometry(1, 5, 3), 0x4b8a38, Math.sin(s) * 0.045, 0.09 + s * 0.02, Math.cos(s) * 0.045, -0.7, s, 0, 0.018, 0.005, 0.055);
+  const N = 7;
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2;
+    add(new THREE.SphereGeometry(1, 6, 3), petalColor, Math.sin(a) * 0.036, 0.306, Math.cos(a) * 0.036, -0.32, a, 0, 0.0185, 0.0055, 0.032);
+  }
+  add(new THREE.SphereGeometry(1, 7, 4), coreColor, 0, 0.309, 0, 0, 0, 0, 0.018, 0.012, 0.018);
+  return mergeGeometries(geos, false);
+}
+/** Rumpun 4–5 bunga berselang di kedua tepi jalur. */
+function flowerBeds(cx, z0) {
+  const r = rng(913);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  const spots = [[], [], []];
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 === 0 ? -1 : 1, x = cx + side * (1.55 + (i * 37 % 5) * 0.12), z = z0 + 2 + i * 1.05;
+    for (let k = 0, n = 4 + (i % 2); k < n; k++) {
+      const a = r() * 6.28, d = 0.06 + r() * 0.2;
+      spots[(i + (k === n - 1 ? 1 : 0)) % 3].push([Math.max(1.32, Math.abs(x + Math.cos(a) * d - cx)) * side + cx, z + Math.sin(a) * d, r() * 6.28, 0.85 + r() * 0.45, (r() - 0.5) * 0.3]);
+    }
+  }
+  const o = new THREE.Object3D();
+  return [[0xf07ab8, 0xf6d36a], [0xf0b73c, 0x9a5a1e], [0xf0ece0, 0xe9b83a]].map(([petal, core], i) => {
+    const mesh = new THREE.InstancedMesh(flowerGeometry(petal, core), mat, spots[i].length);
+    spots[i].forEach(([x, z, ry, s, tilt], k) => {
+      o.position.set(x, 0, z); o.rotation.set(tilt, ry, tilt * 0.6); o.scale.setScalar(s); o.updateMatrix();
+      mesh.setMatrixAt(k, o.matrix);
+    });
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
+  });
+}
+
 export function createField() {
   const g = new THREE.Group();
   const { centerX: cx, centerZ: cZ, width: W, depth: D, gateWidth: GW } = FIELD;
   const hw = W / 2, hd = D / 2;
 
-  const grassMat  = new THREE.MeshStandardMaterial({ color: 0x4f8a3a, roughness: 1.0 });
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x3d6b2e, roughness: 1.0 });
-  const pathMat   = new THREE.MeshStandardMaterial({ color: 0xc9b48f, roughness: 0.85 });
+  const grassMat  = new THREE.MeshStandardMaterial({ map: grassTexture([W / 1.6, D / 1.6]), color: 0xd6e2c4, roughness: 1.0 });
+  const groundMat = new THREE.MeshStandardMaterial({ map: grassTexture([160 / 2.4, 110 / 2.4]), color: 0xaebf98, roughness: 1.0 });
+  const pathMat   = new THREE.MeshStandardMaterial({ map: pavingTexture([2.4 / 1.2, D / 1.2]), color: 0xf0d9b4, roughness: 0.9 });
   const fenceMat  = new THREE.MeshStandardMaterial({ color: 0x7a5a38, roughness: 0.7 });
-  const benchMat  = new THREE.MeshStandardMaterial({ color: 0x9b7a44, roughness: 0.6 });
+  const benchMat  = new THREE.MeshStandardMaterial({ map: woodTexture(), color: 0xf2d3a4, roughness: 0.6 });
   const ironMat   = new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.5, metalness: 0.6 });
   const trunkMat  = new THREE.MeshStandardMaterial({ color: 0x5a3a18, roughness: 0.8 });
   const crownMat  = new THREE.MeshStandardMaterial({ color: 0x2f6b25, roughness: 0.9 });
   const crownMat2 = new THREE.MeshStandardMaterial({ color: 0x3f7d2c, roughness: 0.9 });
-  const flowerMats = [0xff79c6, 0xffd166, 0xf8f8f2].map(c =>
-    new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.08 }));
 
   // Tanah luas di luar pagar (agar tidak terlihat "melayang di kehampaan")
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 110), groundMat);
@@ -281,23 +353,25 @@ export function createField() {
   }
 
   // Bangku taman: dudukan menghadap -Z (sandaran di sisi +Z)
+  // Bilah kayu bercelah; tinggi & tebalnya sama dengan bangku papan sebelumnya (dudukan 0,45 m)
   function addBench(bx, bz) {
-    g.add(box(1.6, 0.06, 0.5, benchMat, bx, 0.42, bz));          // dudukan
-    g.add(box(1.6, 0.38, 0.06, benchMat, bx, 0.66, bz + 0.22));  // sandaran
-    for (const lx of [-0.68, 0.68]) g.add(box(0.08, 0.42, 0.5, ironMat, bx + lx, 0.21, bz));
+    for (let i = 0; i < 4; i++) g.add(box(1.6, 0.04, 0.112, benchMat, bx, 0.43, bz - 0.192 + i * 0.128)); // dudukan
+    for (let i = 0; i < 3; i++) {                                                                        // sandaran
+      const slat = box(1.6, 0.105, 0.03, benchMat, bx, 0.545 + i * 0.128, bz + 0.222 + i * 0.012);
+      slat.rotation.x = 0.09;
+      g.add(slat);
+    }
+    for (const lx of [-0.62, 0.62]) {
+      g.add(box(0.05, 0.43, 0.05, ironMat, bx + lx, 0.205, bz - 0.19));       // kaki depan
+      const back = box(0.05, 0.9, 0.035, ironMat, bx + lx, 0.43, bz + 0.258); // kaki belakang menerus ke sandaran
+      back.rotation.x = 0.09;
+      g.add(back);
+      g.add(box(0.05, 0.035, 0.46, ironMat, bx + lx, 0.392, bz + 0.02));      // penopang dudukan
+    }
   }
   for (const b of FIELD_BENCHES) addBench(b.x, b.z);
 
-  // Petak bunga di sepanjang jalur
-  const flowerGeo = new THREE.SphereGeometry(0.09, 8, 6);
-  for (let i = 0; i < 26; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const fx = cx + side * (1.6 + (i * 37 % 5) * 0.12);
-    const fz = cZ - hd + 2 + (i * 1.05);
-    const f = new THREE.Mesh(flowerGeo, flowerMats[i % 3]);
-    f.position.set(fx, 0.12, fz);
-    g.add(f);
-  }
+  for (const m of flowerBeds(cx, cZ - hd)) g.add(m);
 
   return g;
 }

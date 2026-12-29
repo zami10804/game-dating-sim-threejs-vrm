@@ -6,7 +6,7 @@
 import { sfxSuccess, sfxFail, sfxWallHit, sfxMazeStep } from './audio.js';
 import { gameState, GAME_STATES } from './state.js';
 import { L } from './i18n.js';
-import { awardMinigame, byDifficulty, diffBadge, showOutcome, setMgHook, clearMgHook } from './minigame-kit.js';
+import { awardMinigame, byDifficulty, diffBadge, showOutcome, setMgHook, clearMgHook, addQuitButton } from './minigame-kit.js';
 
 const TIME = { cerita: 24, normal: 16, tantangan: 11 };
 const SIZE = { cerita: 5, normal: 5, tantangan: 6 }; // jumlah sel per sisi
@@ -70,7 +70,7 @@ export function startLabirinMinigame(controls, switchState, opts = {}) {
       @media (max-height: 520px) { #labirin-ui h2 { font-size: 1.15rem !important; margin: 0 !important; } #labirin-ui .mz-sub { display: none; } }
     </style>
     <h2 style="font-size:1.5rem;color:#ff79c6;margin-bottom:4px;">🌀 ${L('Labirin Sekolah', 'School Maze')} ${diffBadge({ helped })}</h2>
-    <p class="mz-sub" style="color:#888;font-size:.85rem;margin-bottom:8px;text-align:center;">${L(
+    <p class="mz-sub" style="color:#a9a6c4;font-size:.85rem;margin-bottom:8px;text-align:center;">${L(
       'Gunakan <b>tombol panah</b> di layar, atau <b>Arrow Keys</b> / <b>WASD</b>. Temukan pintu keluar!',
       'Use the on-screen <b>arrow buttons</b>, or the <b>Arrow Keys</b> / <b>WASD</b>. Find the exit!')}</p>
     <div style="color:#ffdd44;font-size:1rem;margin-bottom:8px;">⏱ <span id="mz-timer">${TIME_LIMIT}</span> ${L('detik', 'seconds')}</div>
@@ -80,11 +80,13 @@ export function startLabirinMinigame(controls, switchState, opts = {}) {
         ${padBtn('up', '▲', 'up')}${padBtn('left', '◀', 'left')}${padBtn('right', '▶', 'right')}${padBtn('down', '▼', 'down')}
       </div>
     </div>
-    <div id="mz-msg" style="margin-top:10px;font-size:.95rem;min-height:24px;font-weight:bold;text-align:center;color:#6272a4;">⏱ ${L(
+    <div id="mz-msg" style="margin-top:10px;font-size:.95rem;min-height:24px;font-weight:bold;text-align:center;color:#9fb0dd;">⏱ ${L(
       'Waktu mulai berjalan saat kamu melangkah pertama kali', 'The timer starts with your first step')}</div>
-    <p style="color:#555;font-size:.75rem;margin-top:6px;">🩷 = ${L('kamu', 'you')} &nbsp;·&nbsp; 🚪 = ${L('keluar', 'exit')}</p>
+    <p style="color:#a09dba;font-size:.78rem;margin-top:6px;">🩷 = ${L('kamu', 'you')} &nbsp;·&nbsp; 🚪 = ${L('keluar', 'exit')}</p>
   `;
   document.body.appendChild(ui);
+
+  const offQuit = opts.practice ? addQuitButton(ui, () => { done = true; cleanup(); if (opts.onQuit) opts.onQuit(); }) : null;
 
   const canvas  = document.getElementById('mz-canvas');
   const ctx     = canvas.getContext('2d');
@@ -185,7 +187,7 @@ export function startLabirinMinigame(controls, switchState, opts = {}) {
       sfxFail();
     }
     delete ui.dataset.gpKeys;
-    setTimeout(() => showOutcome({
+    setTimeout(() => ui.isConnected && showOutcome({
       won: win, practice: !!opts.practice, helped,
       title: win ? L(`Keluar dalam ${secs} detik!`, `Out in ${secs} seconds!`) : L('Waktu habis!', "Time's up!"),
       detail: win ? '' : L('Peta baru menunggu setiap kali kamu mencoba lagi.', 'A new map awaits every time you retry.'),
@@ -202,6 +204,7 @@ export function startLabirinMinigame(controls, switchState, opts = {}) {
   }
   function cleanup() {
     if (ticker) clearInterval(ticker);
+    if (offQuit) offQuit();
     document.removeEventListener('keydown', onKey);
     if (ui.parentNode) ui.parentNode.removeChild(ui);
     clearMgHook();

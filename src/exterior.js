@@ -20,8 +20,9 @@ import * as THREE from 'three';
 import { windowUniforms } from './scenery.js';
 import { BLOCKS, SITE, BUILDING, TERAS, blockAt, behind } from './floorplan.js';
 import { mergeStaticMeshes, CORRIDOR, EXIT_DOOR_GAP } from './environment.js';
+import { CANTEEN, CANTEEN_WINDOW_Z } from './locations.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTexture, rng } from './textures.js';
+import { canvasTexture, rng, grassTexture, pavingTexture } from './textures.js';
 
 const EAVE = 3.2;       // tinggi puncak dinding gedung
 const PITCH = 0.47;     // tan 25° — kemiringan atap genteng (gedung kelas X)
@@ -49,25 +50,8 @@ const std = (o) => outdoor(new THREE.MeshStandardMaterial(o));
 
 const tex = (key, w, h, draw, repeat) => canvasTexture(key, w, h, draw, repeat ? { repeat } : {});
 
-const grassTex = tex('ext-grass', 256, 256, (c, w, h) => {
-  const r = rng(77);
-  c.fillStyle = '#5f8a3a'; c.fillRect(0, 0, w, h);
-  for (let i = 0; i < 2600; i++) {
-    const g = 90 + r() * 70 | 0;
-    c.fillStyle = `rgba(${40 + r() * 40 | 0},${g},${20 + r() * 30 | 0},${0.35 + r() * 0.4})`;
-    c.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 4);
-  }
-}, [1, 1]);
-const pavingTex = tex('ext-paving', 256, 256, (c, w, h) => {
-  c.fillStyle = '#a8a39a'; c.fillRect(0, 0, w, h);
-  const r = rng(5);
-  const s = 32;
-  for (let y = 0; y < h; y += s / 2) for (let x = (y / (s / 2)) % 2 ? -s / 2 : 0; x < w; x += s) {
-    const v = 150 + r() * 30 | 0;
-    c.fillStyle = `rgb(${v},${v - 4},${v - 12})`;
-    c.fillRect(x + 1, y + 1, s - 2, s / 2 - 2);
-  }
-}, [1, 1]);
+const grassTex = grassTexture();
+const pavingTex = pavingTexture();
 const tileTex = tex('ext-roof', 256, 256, (c, w, h) => {
   const r = rng(9);
   c.fillStyle = '#8f3d24'; c.fillRect(0, 0, w, h);
@@ -499,9 +483,9 @@ const RAKE = 0.45; // teritis genteng di kedua ujung pelana gedung kita
 /**
  * Ujung pelana depan & belakang gedung: list beton setinggi puncak dinding, roster
  * ventilasi loteng di segitiga, talang + pipa turun di sudut, dan — di belakang —
- * kanopi beton + lampu dinding di atas pintu ujung lorong. Dinding ujung lorong
- * (environment.js, material dalam) diberi muka luar bermaterial halaman agar
- * warnanya sama dengan dinding di sebelahnya.
+ * kanopi beton + lampu dinding di atas pintu ujung lorong. Dinding ujung lorong,
+ * kantin, dan XI-B (material dalam, catnya berbeda-beda) diberi muka luar
+ * bermaterial halaman agar cat luar gedung satu warna.
  */
 const DOWNPIPES = []; // [x, z] pipa turun (juga dipakai yardObstacles)
 function buildGableDetails(g, OH) {
@@ -535,14 +519,31 @@ function buildGableDetails(g, OH) {
     DOWNPIPES.push([xw, zc]);
   }
 
-  // Muka luar dinding ujung lorong (bukaan pintu dibiarkan)
+  // Muka luar dinding ujung lorong & kantin (bukaan pintu dibiarkan), dan dinding depan XI-B
   const xa = CORRIDOR.centerX - CORRIDOR.halfWidth - 0.08, xb = CORRIDOR.centerX + CORRIDOR.halfWidth + 0.08;
   const dl = CORRIDOR.centerX - EXIT_DOOR_GAP.width / 2, dr = CORRIDOR.centerX + EXIT_DOOR_GAP.width / 2, dh = EXIT_DOOR_GAP.height;
-  const zf = B.z1 + 0.004;
-  for (const [x0, x1, y0, y1] of [[xa, dl, 0, EAVE], [dr, xb, 0, EAVE], [dl, dr, dh, EAVE]]) {
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), M.wall);
-    f.position.set((x0 + x1) / 2, (y0 + y1) / 2, zf);
+  const skin = (len, y0, y1, x, z, ry) => {
+    if (len < 0.001 || y1 - y0 < 0.001) return;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(len, y1 - y0), M.wall);
+    f.position.set(x, (y0 + y1) / 2, z);
+    f.rotation.y = ry;
     g.add(f);
+  };
+  for (const [x0, x1, y0] of [[xa, dl, 0], [dr, xb, 0], [dl, dr, dh], [xb, B.x1, 0]]) skin(x1 - x0, y0, EAVE, (x0 + x1) / 2, B.z1 + 0.004, 0);
+  const front = BLOCKS.find(b => b.id === 'XI-B');
+  skin(front.x1 - front.x0, 0, EAVE, (front.x0 + front.x1) / 2, front.z0 - 0.004, Math.PI);
+  // Dinding timur kantin: lubang jendela sama dengan dinding dalamnya (locations.js)
+  {
+    const xf = B.x1 + 0.004, WW = 1.8, y0 = 1.85 - 0.65, y1 = 1.85 + 0.65;
+    let cur = CANTEEN.zMin - 0.075;
+    const seg = (a, b, lo, hi) => skin(b - a, lo, hi, xf, (a + b) / 2, Math.PI / 2);
+    for (const wz of CANTEEN_WINDOW_Z) {
+      seg(cur, wz - WW / 2, 0, EAVE);
+      seg(wz - WW / 2, wz + WW / 2, 0, y0);
+      seg(wz - WW / 2, wz + WW / 2, y1, EAVE);
+      cur = wz + WW / 2;
+    }
+    seg(cur, B.z1, 0, EAVE);
   }
   // Kanopi beton miring di atas pintu ujung lorong + dua penyangga
   const cz = B.z1 + 0.45;
@@ -657,7 +658,7 @@ function buildPlinths(g) {
       { axis: 'z', at: b.x0, n: [-1, 0], from: b.z0, to: b.z1 }, { axis: 'z', at: b.x1, n: [1, 0], from: b.z0, to: b.z1 },
     ];
     for (const sd of sides) {
-      let runStart = null;
+      let runStart = null, prevDoor = null;
       const flush = (end) => {
         if (runStart === null) return;
         const len = end - runStart;
@@ -671,10 +672,12 @@ function buildPlinths(g) {
       for (let u = sd.from; u < sd.to - 1e-3; u += STEP) {
         const c = Math.min(u + STEP / 2, sd.to);
         const x = sd.axis === 'x' ? c : sd.at + sd.n[0] * 0.02, z = sd.axis === 'x' ? sd.at + sd.n[1] * 0.02 : c;
-        const door = OUTER_DOORS.some(d => sd.axis === 'x' && Math.abs(d.z - sd.at) < 0.1 && x > d.x0 && x < d.x1);
+        const door = OUTER_DOORS.find(d => sd.axis === 'x' && Math.abs(d.z - sd.at) < 0.1 && x > d.x0 && x < d.x1);
         const free = !door && !blockAt(x, z, b.id) && !behind(x, z, sd.n[0], sd.n[1], { exclude: b.id, maxDist: 0.3 });
-        if (free && runStart === null) runStart = u;
-        if (!free) flush(u);
+        // Di pintu, plint dipotong tepat di tepi kusen (bukan di kelipatan STEP)
+        if (free && runStart === null) runStart = prevDoor ? prevDoor.x1 : u;
+        if (!free) flush(door ? door.x0 : u);
+        prevDoor = door;
       }
       flush(sd.to);
     }
@@ -970,11 +973,11 @@ export function createExterior() {
 // BAYANGAN HALAMAN — hanya Jalan-jalan Sore
 // ═══════════════════════════════════════════════════════════════
 // Selama cerita halaman cuma terlihat lewat jendela → tanpa bayangan (hemat).
-// Saat halaman bisa dikunjungi, tanah & lantai semen menerima bayangan (dinding
+// Saat halaman bisa dikunjungi, tanah, lantai semen & dinding luar menerima bayangan (dinding
 // gedung, pemain, kucing sudah melemparkannya), dan pohon + perabot halaman ikut
 // melempar — tetapi hanya selama pemain di luar gedung: atap tidak melempar
 // bayangan, jadi dari dalam bayangan pohon bisa jatuh menembus ke lantai kelas.
-const YARD_RECEIVERS = [M.grass, M.paving, M.court, M.soil, M.concrete];
+const YARD_RECEIVERS = [M.grass, M.paving, M.court, M.soil, M.concrete, M.wall];
 // (Talang tidak: tanpa bayangan atap, bayangannya jadi pita melayang di dinding.)
 const YARD_CASTERS = [M.trunk, M.leaves, M.metal, M.wood, M.white, M.orange, M.zinc, M.tank, M.gate,
   M.bike, M.bikeRed, M.car, M.carBlue, M.carGlass, M.tyre, M.column];
@@ -994,10 +997,10 @@ export function setYardShadows({ receive = _yardShadow.receive, cast = _yardShad
 // LAMPU TAMAN — menyala saat mendung atau menjelang pulang (emissive saja)
 // ═══════════════════════════════════════════════════════════════
 let _lampsOn = 0;
-/** Tiap frame dari main.js: jam cerita (menit) & tingkat hujan 0..1. */
-export function updateExterior(storyMin, rain) {
+/** Tiap frame dari main.js: jam cerita (menit), tingkat hujan 0..1, waktu frame (dtk). */
+export function updateExterior(storyMin, rain, delta) {
   const target = Math.max(THREE.MathUtils.smoothstep(rain, 0.25, 0.6), THREE.MathUtils.smoothstep(storyMin, 880, 898) * 0.6);
-  _lampsOn += (target - _lampsOn) * 0.05;
+  _lampsOn = THREE.MathUtils.damp(_lampsOn, target, 3, delta);
   M.lampHead.emissiveIntensity = 0.05 + _lampsOn * 1.6;
 }
 

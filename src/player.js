@@ -48,8 +48,11 @@ camera.position.set(0, EYE_HEIGHT, 1.0);
 camera.lookAt(-1, 0.95, -1.5);
 
 export const controls = new PointerLockControls(camera, document.body);
-controls.pointerSpeed = getSettings().mouseSens;
-onSettingsChange((key, value) => { if (key === 'mouseSens') controls.pointerSpeed = value; });
+// Layar sentuh: pandangan hanya diputar oleh geseran di touch.js. Tanpa ini, mousemove
+// (tiruan browser setelah ketukan, atau mouse sungguhan) ikut memutar kamera saat
+// joystick disentuh, karena kuncinya disimulasikan (isLocked tanpa pointer lock).
+controls.pointerSpeed = TOUCH ? 0 : getSettings().mouseSens;
+onSettingsChange((key, value) => { if (key === 'mouseSens' && !TOUCH) controls.pointerSpeed = value; });
 
 document.body.style.cursor = 'auto';
 
@@ -229,6 +232,7 @@ export function dist2D(x, z) {
 
 /** Pindahkan pemain; opsional arahkan pandangan ke (lx, ly, lz). */
 export function teleport(x, z, look) {
+  _back = null;
   playerGroup.position.set(x, 0, z);
   camera.position.set(x, player.eyeHeight, z);
   if (look) camera.lookAt(look.x, look.y, look.z);
@@ -244,9 +248,38 @@ const _q_look = new THREE.Quaternion();
 let _stepDist = 0;  // jarak sejak langkah terakhir (bunyi langkah per jarak, bukan per waktu)
 let _bobY     = 0;  // goyangan vertikal kamera
 
+// ── Mundur selangkah saat menarik pintu ──────────────────────────
+// Semua pintu kelas berayun ke arah pemain. Kalau ia berdiri rapat di depannya, daun pintu
+// akan menembus kamera — jadi ia mundur sambil menarik gagang, secukupnya saja.
+const STEP_BACK_TIME = 0.42; // selesai sebelum daun sampai di tempat pemain tadi berdiri
+const LEAF_CLEAR = 0.14;     // jarak ujung daun ke mata pemain (m)
+let _back = null;            // { x, z: arah & jauhnya (m), t: waktu berjalan (dtk) }
+/** @param {{hinges:{x:number, z:number, inward:{x:number, z:number}}[], out:{x:number, z:number}, len:number}} swing */
+export function stepBackFromDoor({ hinges, out, len }) {
+  const p = playerGroup.position, r = len + LEAF_CLEAR;
+  let need = 0;
+  for (const h of hinges) {
+    const dx = p.x - h.x, dz = p.z - h.z;
+    const along = dx * h.inward.x + dz * h.inward.z, away = dx * out.x + dz * out.z;
+    if (along > -0.1 && along < r) need = Math.max(need, Math.sqrt(r * r - along * along) - away);
+  }
+  _back = need > 0.03 ? { x: out.x * need, z: out.z * need, t: 0 } : null;
+}
+function updateStepBack(delta) {
+  const p = playerGroup.position, e = t => THREE.MathUtils.smoothstep(t, 0, STEP_BACK_TIME);
+  const k = e(_back.t + delta) - e(_back.t), nx = p.x + _back.x * k, nz = p.z + _back.z * k;
+  _back.t += delta;
+  if (checkCollision(nx, nz, true)) { _back = null; return; } // ada meja / dinding di belakang
+  if (delta > 0) _speedNow = Math.hypot(nx - p.x, nz - p.z) / delta; // kaki melangkah, badan tetap menghadap pintu
+  p.x = nx; p.z = nz;
+  if (_back.t >= STEP_BACK_TIME) { _back = null; sfxStep(false); }
+}
+
 function updateMovement(delta) {
   _speedNow = 0;
   _moveYaw = null;
+  _running = _running && !_back;
+  if (_back) { updateStepBack(delta); return; }
   if (!canPlayerAct()) return;
 
   camera.getWorldDirection(_v_dir); _v_dir.y = 0; _v_dir.normalize();
@@ -275,10 +308,6 @@ function updateMovement(delta) {
   _v_vel.normalize();
   _moveYaw = Math.atan2(-_v_vel.x, -_v_vel.z); // model VRM0 menghadap -Z
   _v_vel.multiplyScalar(speed * delta);
-  _speedNow = speed;
-  const stride = _running ? STRIDE_RUN : STRIDE_WALK;
-  _stepDist += speed * delta;
-  if (_stepDist >= stride) { _stepDist -= stride; sfxStep(_running); }
 
   const p = playerGroup.position;
   // Kalau pemain sudah tumpang-tindih dengan karakter, abaikan collision karakter
@@ -292,6 +321,16 @@ function updateMovement(delta) {
   const b = player.bounds;
   p.x = THREE.MathUtils.clamp(p.x, b.xMin, b.xMax);
   p.z = THREE.MathUtils.clamp(p.z, b.zMin, b.zMax);
+
+  // Bunyi langkah, goyangan kepala & kaki Cuking mengikuti jarak yang BENAR-BENAR ditempuh:
+  // mendorong dinding = diam, menyusuri dinding miring = langkah lebih pelan.
+  const want = speed * delta;
+  const k = want > 0 ? Math.hypot(p.x - ox, p.z - oz) / want : 0;
+  if (k < 0.05) { _moveYaw = null; return; }
+  _speedNow = k > 0.98 ? speed : speed * k;
+  const stride = _running ? STRIDE_RUN : STRIDE_WALK;
+  _stepDist += _speedNow * delta;
+  if (_stepDist >= stride) { _stepDist -= stride; sfxStep(_running); }
 }
 
 let _fovOverride = null;
@@ -345,7 +384,7 @@ export function toggleViewModeWithToast() {
     : L('👁 Kamera orang pertama', '👁 First-person camera'), 2200);
 }
 /** Mode kamera yang sedang tampil: 'fp' | 'tp' | 'shot'. */
-export function getCameraMode() { return _shot > 0.12 ? 'shot' : _third ? 'tp' : 'fp'; }
+export function getCameraMode() { return _shot > 0.12 && !(_lastShot && _lastShot.fp) ? 'shot' : _third ? 'tp' : 'fp'; }
 
 /** Orang ketiga hanya saat menjelajah bebas — dialog & adegan kembali ke mata Cuking. */
 function thirdPersonAllowed() {
@@ -447,7 +486,8 @@ export function updatePlayer(delta) {
   }
 
   // Model lengkap (orang ketiga / sorotan) atau tanpa kepala (orang pertama)
-  const third = (_tp > 0.35 && _tpDist > 0.75) || _shot > 0.12;
+  // Sorotan `fp` (mendekat ke tangan) berangkat dari mata Cuking → kepalanya tetap disembunyikan
+  const third = (_tp > 0.35 && _tpDist > 0.75) || (_shot > 0.12 && !(_lastShot && _lastShot.fp));
   if (third !== _third) {
     _third = third;
     setCukingView(third ? 'tp' : 'fp');

@@ -100,6 +100,25 @@ export function ceramicTexture(repeatX, repeatY, key = 'ceramic', base = [232, 2
   return tex;
 }
 
+// ── Plafon: panel gipsum 1,2 m dengan nat (satu tekstur = 2×2 panel) ──
+export function ceilingTexture(width, depth, key) {
+  return canvasTexture('ceiling-' + key, 256, 256, (c, w) => {
+    const r = rng(41), s = w / 2;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+      const v = 238 + (r() - 0.5) * 9;
+      c.fillStyle = `rgb(${v},${v - 1},${v - 5})`;
+      c.fillRect(i * s, j * s, s, s);
+      for (let k = 0; k < 160; k++) { // pori halus
+        c.fillStyle = r() < 0.5 ? 'rgba(120,116,106,.10)' : 'rgba(255,255,255,.16)';
+        c.fillRect(i * s + r() * s, j * s + r() * s, 1.5, 1.5);
+      }
+      // nat gelap + sisi panel yang menangkap cahaya
+      c.strokeStyle = 'rgba(92,88,80,.6)'; c.lineWidth = 3; c.strokeRect(i * s, j * s, s, s);
+      c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1.5; c.strokeRect(i * s + 3, j * s + 3, s - 6, s - 6);
+    }
+  }, { repeat: [width / 2.4, depth / 2.4], anisotropy: 8 });
+}
+
 // ── Lantai lorong (teraso abu-abu, keping 60 cm, berselang) ───────
 export function terrazzoTexture(repeatX, repeatY) {
   return canvasTexture('terrazzo', 512, 512, (c, w) => {
@@ -277,6 +296,39 @@ export function noiseTexture(key, rgb, amount = 18) {
   }, { repeat: [1, 1] });
 }
 
+// ── Tanah luar ruangan: halaman sekolah, labirin & taman belakang ──
+/** Salinan tekstur dengan pengulangan sendiri (gambarnya tetap dipakai bersama). */
+function tiled(tex, repeat) {
+  if (!repeat) return tex;
+  const t = tex.clone();
+  t.repeat.set(repeat[0], repeat[1]);
+  t.needsUpdate = true;
+  return t;
+}
+export function grassTexture(repeat = null) {
+  return tiled(canvasTexture('ext-grass', 256, 256, (c, w, h) => {
+    const r = rng(77);
+    c.fillStyle = '#5f8a3a'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const g = 90 + r() * 70 | 0;
+      c.fillStyle = `rgba(${40 + r() * 40 | 0},${g},${20 + r() * 30 | 0},${0.35 + r() * 0.4})`;
+      c.fillRect(r() * w, r() * h, 1 + r() * 2, 2 + r() * 4);
+    }
+  }, { repeat: [1, 1] }), repeat);
+}
+export function pavingTexture(repeat = null) {
+  return tiled(canvasTexture('ext-paving', 256, 256, (c, w, h) => {
+    c.fillStyle = '#a8a39a'; c.fillRect(0, 0, w, h);
+    const r = rng(5);
+    const s = 32;
+    for (let y = 0; y < h; y += s / 2) for (let x = (y / (s / 2)) % 2 ? -s / 2 : 0; x < w; x += s) {
+      const v = 150 + r() * 30 | 0;
+      c.fillStyle = `rgb(${v},${v - 4},${v - 12})`;
+      c.fillRect(x + 1, y + 1, s - 2, s / 2 - 2);
+    }
+  }, { repeat: [1, 1] }), repeat);
+}
+
 // ── Kalender kelas XI-B — dibalik Mika ke halaman April (petunjuk gembok) ──
 const HAND = '"Segoe Print", "Comic Sans MS", "Bradley Hand", cursive';
 export function calendarTexture() {
@@ -308,8 +360,8 @@ export function calendarTexture() {
     c.strokeStyle = '#c0284a'; c.lineWidth = 4;
     c.beginPath(); c.ellipse(cx8, cy8, 30, 25, -0.15, 0, Math.PI * 2); c.stroke();
     c.font = `22px ${HAND}`; c.fillStyle = '#b3204a'; c.textAlign = 'left';
-    c.fillText(L('← SOS sampai sore ♡', '← SOS till evening ♡'), cx8 + 36, cy8 + 4);
-    c.fillText(L('minggu ke-1: engklek!', 'week 1: hopscotch!'), x0 + 6, y0 - 4 + rh * 5 + 34);
+    c.fillText(L('minggu ke-1: engklek!', 'week 1: hopscotch!'), x0 + 6, y0 - 4 + rh * 5 + 22);
+    c.fillText(L('tgl 8: SOS sampai sore ♡', 'the 8th: SOS till evening ♡'), x0 + 6, y0 - 4 + rh * 5 + 56);
     c.font = `20px ${HAND}`; c.fillStyle = '#6a3a7a';
     c.fillText(L('(jangan dibalik lagi ya — M)', "(please don't flip it back — M)"), x0 + 6, h - 22);
   });

@@ -34,6 +34,7 @@ export default async function (t) {
   await p.eval(() => { __game.teleport(-2.25, -2.2); __game.lookAt(-2.25, 1.5, 8); });
   await sleep(200);
   const m = p.page.mouse;
+  const yj = await yaw(p);
   await m.move(150, 300); await m.down(); await sleep(60);
   await m.move(150, 272, { steps: 4 }); await sleep(250);
   const slow = await p.g('({ s: __game.speed, r: __game.running })');
@@ -41,6 +42,7 @@ export default async function (t) {
   await m.move(150, 230, { steps: 4 }); await sleep(250);
   const fast = await p.g('({ s: __game.speed, r: __game.running, cls: document.getElementById("touch-joy").className })');
   t.expect(fast.s === 4 && fast.r && /run/.test(fast.cls), `dorong ke tepi = lari (${fast.s} m/dtk, label LARI)`);
+  t.expect(Math.abs((((await yaw(p)) - yj + 540) % 360) - 180) < 0.5, 'joystick tidak ikut memutar pandangan');
   await p.shot('touch-03-joystick-run');
   await m.up(); await sleep(200);
   t.expect((await p.g('__game.speed')) === 0, 'lepas joystick = berhenti');

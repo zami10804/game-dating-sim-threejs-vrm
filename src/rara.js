@@ -12,7 +12,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 import { scene, camera, renderer } from './scene.js';
 import { GAME_STATES, gameState } from './state.js';
-import { addWorldObstacle } from './collision.js';
+import { addWorldObstacle, setObstacleActive } from './collision.js';
 import { Animator } from './animator.js';
 import { withPipelineTarget } from './post.js';
 import { dist2D, playerGroup } from './player.js';
@@ -29,7 +29,7 @@ let talking = false, mouthT = 0, blinkT = 0, nextBlink = 2.5;
 let targetYaw = Math.PI * 0.8;   // awalnya menghadap konter / jendela
 const _v = new THREE.Vector3();
 
-addWorldObstacle(RARA_POS.x - 0.25, RARA_POS.x + 0.25, RARA_POS.z - 0.25, RARA_POS.z + 0.25);
+const raraObstacle = addWorldObstacle(RARA_POS.x - 0.25, RARA_POS.x + 0.25, RARA_POS.z - 0.25, RARA_POS.z + 0.25);
 
 /** Muat model Rara (dipanggil setelah Mika & Cuking siap — tidak memperlambat loading). */
 export function loadRara() {
@@ -67,8 +67,9 @@ export function setRaraTalking(on) { talking = !!on; }
 
 /** Per frame. */
 export function updateRara(dt) {
+  const show = !!vrm && present();
+  setObstacleActive(raraObstacle, show, playerGroup.position.x, playerGroup.position.z); // tak ada Rara = tak ada penghalang
   if (!vrm) return;
-  const show = present();
   vrm.scene.visible = show;
   if (!show) return;
   // Menoleh ke pemain bila dekat

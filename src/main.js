@@ -40,7 +40,7 @@ import { setAtmosphereQuality, updateAtmosphere, getAtmosphereState } from './at
 import { updatePerf, simulateFps, getPerfState } from './perf.js';
 import { updateGamepad, simulateGamepad, getGamepadState } from './gamepad.js';
 import { getStepStats, getStepSurface, getRainSound, getMikaLayer, getRoomBlend, getPreview } from './audio.js';
-import { updateCat, catState } from './kucing.js';
+import { updateCat, catState, _skipCatFollow } from './kucing.js';
 import { updateSoundscape, getSoundscape } from './soundscape.js';
 import { logEvent, sampleFrame, playlogCount } from './playlog.js';
 import { isMapOpen, _mapDebug } from './denah.js';
@@ -59,14 +59,16 @@ import './input.js';
 import './touch.js';
 import './menu.js';
 import { showIntroScreen } from './intro.js';
-import { updateMarkerAnimation, updateCompass, updateFps, setFpsVisible } from './ui.js';
-import { isDialogActive, _debugDialogState } from './dialog.js';
-import { startBGM } from './audio.js';
+import { updateOpening, drawOpening, openingStoryMin, openingGaze, _openingDebug } from './title-scene.js';
+import { updateMarkerAnimation, updateCompass, updateFps, setFpsVisible, showToast } from './ui.js';
+import { isDialogActive, _debugDialogState, dialogTop } from './dialog.js';
+import { startBGM, setClockTicking } from './audio.js';
 import {
   mikaVrm, mikaPose, charactersReady, updateNPCs, getMikaExpression, getMikaAnimState, getMikaIdleState, mikaIdleMove, setMikaFrozen,
 } from './npc.js';
 import { loadCuking, updateCuking, getCukingState, getOutfitState } from './cuking.js';
 import { updateViewmodel, viewmodelState, getSleeveColor } from './hands.js';
+import { handHoldState, CLASP } from './handhold.js';
 import {
   getCheckpoint, getSettings, setSetting, onSettingsChange, getAchievements, getMinigameStats, getPlayCount, getTrueEnd,
 } from './save.js';
@@ -74,7 +76,7 @@ import { checkCollision } from './collision.js';
 import { session } from './session.js';
 import { bubbleText } from './chatter.js';
 import { TOUCH } from './device.js';
-import { LANG } from './i18n.js';
+import { LANG, L } from './i18n.js';
 import { studentsDebug, enableStudentLoading, setStudentsFrozen } from './students.js';
 import { announceDebug, _forceAnnouncement } from './announce.js';
 import { getVoiceStats } from './audio.js';
@@ -144,7 +146,9 @@ function applyEffectsLevel(level) {
 applyEffectsLevel(getGraphicsLevel());
 // New Game+: semua jam dinding berhenti di 15.00 — kecuali setelah True End
 // "Lepaskan" (hari terakhir akhirnya selesai, jam kembali berdetak)
-setClocksStopped(getPlayCount() > 0 && getTrueEnd() !== 'lepas');
+const clocksStopped = getPlayCount() > 0 && getTrueEnd() !== 'lepas';
+setClocksStopped(clocksStopped);
+setClockTicking(!clocksStopped);
 onSettingsChange((key, value) => {
   if (key !== 'graphics') return;
   applyEffectsLevel(value);
@@ -158,6 +162,10 @@ function isPlaying() {
   return gameState.current !== GAME_STATES.START && !session.ended && !session.minigameMode
     && !session.isMenuOpen() && !session.panel && !!_overlayEl && _overlayEl.classList.contains('hidden');
 }
+
+// Penyimpanan browser diblokir/penuh → beri tahu sekali (progres tidak akan bertahan)
+window.addEventListener('game:save-failed', () => showToast(
+  L('⚠ Browser menolak menyimpan data — progres tidak akan tersimpan.', '⚠ Your browser refused to save data — progress will not be kept.'), 7000));
 
 // Penghitung FPS (Pengaturan → Tampilkan FPS)
 setFpsVisible(getSettings().showFps);
@@ -173,6 +181,23 @@ const _frameInfo = { calls: 0, triangles: 0 }, _gfxInfo = { level: '', scale: 1 
 const _cukingInput = { x: 0, z: 0, camYaw: 0, camPitch: 0, speed: 0, moveYaw: null, mode: 'fp' };
 const _fpsContext = () => ({ babak: getChapter(), zona: world.zoneAt(playerGroup.position.x, playerGroup.position.z), grafis: getGraphicsLevel() });
 
+// Kamera bayangan mengikuti pemain. Digeser halus, tiap texel peta bayangan jatuh di tempat
+// berbeda tiap frame → tepi bayangan bergetar saat berjalan. Karena itu titik pusatnya
+// dibulatkan ke kelipatan satu texel pada bidang tegak lurus arah matahari.
+const _sunZ = new THREE.Vector3(), _sunX = new THREE.Vector3(), _sunY = new THREE.Vector3();
+function followSun(p) {
+  const sun = world.sunOffset, k = world.sunReach.k, sh = dirLight.shadow;
+  _sunZ.copy(sun).normalize();
+  _sunX.crossVectors(THREE.Object3D.DEFAULT_UP, _sunZ).normalize();
+  _sunY.crossVectors(_sunZ, _sunX);
+  const texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+  const a = p.x * _sunX.x + p.z * _sunX.z, b = p.x * _sunY.x + p.z * _sunY.z;
+  const t = dirLight.target.position.set(p.x, 0, p.z)
+    .addScaledVector(_sunX, Math.round(a / texel) * texel - a)
+    .addScaledVector(_sunY, Math.round(b / texel) * texel - b);
+  dirLight.position.copy(t).addScaledVector(sun, k);
+}
+
 function animate() {
   requestAnimationFrame(animate);
   // Batasi delta: setelah tab kembali dari background, delta bisa beberapa
@@ -183,11 +208,11 @@ function animate() {
 
   updateGamepad(delta);
   updatePlayer(delta);
+  updateOpening(delta);
 
   // Cahaya matahari mengikuti pemain (bayangan tetap tajam di sekitar pemain)
-  const p = playerGroup.position, sun = world.sunOffset, k = world.sunReach.k;
-  dirLight.position.set(p.x + sun.x * k, sun.y * k, p.z + sun.z * k);
-  dirLight.target.position.set(p.x, 0, p.z);
+  const p = playerGroup.position;
+  followSun(p);
 
   world.updateWorld(delta, time, gameState.secretItemCollected);
   updateFlow(delta);
@@ -195,11 +220,13 @@ function animate() {
   updateSoundscape(delta, p);
 
   // Langit, cahaya, jam dinding & papan tulis mengikuti jam cerita / babak
-  const storyMin = getStoryTime();
+  // (layar judul menampilkan jamnya sendiri: menjelang bel terakhir)
+  const storyMin = openingStoryMin() ?? getStoryTime();
   updateScenery(time, storyMin);
-  // Kelas lain & lampu taman ikut jam cerita dan cuaca (emissive saja — jumlah lampu tetap)
-  world.updateRoomActivity(storyMin, getRain());
-  updateExterior(storyMin, getRain());
+  // Kelas lain & lampu taman ikut jam cerita dan cuaca (emissive saja — jumlah lampu tetap).
+  // Jadwal kelas selalu memakai jam cerita: jam layar judul akan mengunduh siswa ekskul terlalu dini.
+  world.updateRoomActivity(getStoryTime(), getRain());
+  updateExterior(storyMin, getRain(), delta);
   _board.chapter = session.freeRoam ? null : getChapter(); // tanpa pesan "ditunggu di lorong" saat jalan-jalan
   _board.ngPlus = getPlayCount();
   _board.erased = gameState.piket.includes('papan');
@@ -217,7 +244,7 @@ function animate() {
 
   // Mika menoleh ke kepala Cuking (bukan ke kamera orang ketiga)
   _viewer.set(p.x, player.eyeHeight, p.z);
-  updateNPCs(delta, time, _viewer, _camDir);
+  updateNPCs(delta, time, openingGaze() || _viewer, _camDir);
   updateViewmodel(getPlayerSpeed(), delta);
   updateAtmosphere(delta, time, world.isGardenVisible());
   updateMarkerAnimation(time);
@@ -230,7 +257,7 @@ function animate() {
   setPostZone(world.zoneAt(p.x, p.z));
   // Statistik satu frame penuh (bayangan + adegan + pasca-proses): direset manual
   renderer.info.reset();
-  renderFrame(delta);
+  drawOpening(delta, renderFrame);
   _frameInfo.calls = renderer.info.render.calls;
   _frameInfo.triangles = renderer.info.render.triangles;
   _gfxInfo.level = getGraphicsLevel();
@@ -266,6 +293,8 @@ if (import.meta.env.DEV) {
       const em = mikaVrm && mikaVrm.expressionManager;
       return em ? ['aa', 'oh', 'ih'].reduce((s, k) => s + (em.getValue(k) || 0), 0) : 0;
     },
+    get opening() { return _openingDebug.state; },
+    openingShots: _openingDebug.shots,
     get clock() { return _flowDebug.clock; },
     get clockCap() { return _flowDebug.clockCap; },
     get chapter() { return _flowDebug.chapter; },
@@ -280,6 +309,12 @@ if (import.meta.env.DEV) {
     },
     get touch() { return TOUCH; },
     get cuking() { return getCukingState(); },
+    /** Genggaman Best End: jarak kedua tangan (m) & letaknya di layar (0…1, kiri atas). */
+    get handHold() {
+      const v = CLASP.clone().project(camera);
+      return { ...handHoldState(), screen: { x: +((v.x + 1) / 2).toFixed(3), y: +((1 - v.y) / 2).toFixed(3) }, dist: +camera.position.distanceTo(CLASP).toFixed(3), dialogTop: +dialogTop().toFixed(3) };
+    },
+    get noteOnDesk() { return world.noteGroup.visible; },
     get view() { return { setting: getViewMode(), mode: getCameraMode(), cam: camera.position.toArray().map(v => +v.toFixed(3)) }; },
     get hands() { return viewmodelState(); },
     get daylight() { return getDaylightState(); },
@@ -308,6 +343,7 @@ if (import.meta.env.DEV) {
     },
     get mikaLayer() { return getMikaLayer(); },
     get cat() { return catState(); },
+    skipCatFollow() { _skipCatFollow(); },
     get soundscape() { return { ...getSoundscape(), audio: getRoomBlend(), rain: getRainSound() }; },
     get jukebox() { return getPreview(); },
     get playlogCount() { return playlogCount(); },

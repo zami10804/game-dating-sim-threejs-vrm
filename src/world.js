@@ -17,7 +17,7 @@ import {
   createField, createSunsetSky, FIELD, MIKA_BENCH, FIELD_OBSTACLES,
   createCanteen, CANTEEN, CANTEEN_LIGHTS, CANTEEN_MEMORY_POS,
 } from './locations.js';
-import { registerRoomObstacles, initCollisionDoorState, addWorldObstacle } from './collision.js';
+import { registerRoomObstacles, initCollisionDoorState, addWorldObstacle, setObstacleActive, addDoorLeaf } from './collision.js';
 import {
   sideRoomTransform, sideRoomToWorld, MAIN_ROOM_WINDOWS, SIDE_ROOM_WINDOWS, CORRIDOR_WINDOWS, WINDOWS, SIDE_ROOM_DOORS,
   OSIS_FLIPCHART, isOutdoor, BLOCKS, blockAt,
@@ -146,6 +146,15 @@ const backDoorPivot = new THREE.Group();
   panel.position.set(width / 2, height / 2, 0);
   panel.castShadow = true;
   backDoorPivot.add(panel);
+  // Gagang di kedua sisi daun pintu
+  const knobMat = new THREE.MeshStandardMaterial({ color: 0xc9c9cf, roughness: 0.3, metalness: 0.85 });
+  for (const s of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.008), knobMat);
+    plate.position.set(width - 0.1, 1.0, s * 0.044);
+    const lever = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.022), knobMat);
+    lever.position.set(width - 0.14, 1.02, s * 0.068);
+    backDoorPivot.add(plate, lever);
+  }
 
   const fMat = new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.8 });
   for (const f of [
@@ -158,10 +167,31 @@ const backDoorPivot = new THREE.Group();
     scene.add(m);
   }
 }
-export function openBackDoor(instant = false) {
+/** @param {boolean} [instant] langsung terbuka penuh  @param {number} [wait] jeda (dtk) sampai tangan memegang gagang */
+export function openBackDoor(instant = false, wait = 0) {
   doors.backOpen = true;
+  backDoorWait = instant ? 0 : wait;
   if (instant) backDoorPivot.rotation.y = Math.PI / 2;
 }
+let backDoorWait = 0;
+
+// Gagang yang sedang dipegang: titiknya ikut berayun bersama daun pintu, jadi tangan
+// benar-benar menarik pintu itu (semua pintu kelas terbuka ke arah pemain).
+const heldHandle = { pivot: null, local: new THREE.Vector3(), at: new THREE.Vector3() };
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+function moveHeldHandle() {
+  const h = heldHandle;
+  if (h.pivot) h.at.copy(h.local).applyAxisAngle(Y_AXIS, h.pivot.rotation.y).add(h.pivot.position);
+}
+/** @returns {THREE.Vector3} titik di dunia yang terus diperbarui updateWorld */
+function holdHandle(pivot, x, y, z) {
+  heldHandle.pivot = pivot;
+  heldHandle.local.set(x, y, z);
+  moveHeldHandle();
+  return heldHandle.at;
+}
+/** Tuas pintu belakang kelas di sisi pemain — sasaran tangan saat membukanya. */
+export function backDoorHandle() { return holdHandle(backDoorPivot, BACK_DOOR_GAP.width - 0.15, 1.03, -0.08); }
 
 // ═══════════════════════════════════════════════════════════════
 // PROPERTI CERITA
@@ -184,6 +214,22 @@ const notePaperMat = new THREE.MeshStandardMaterial({
   );
   seal.position.set(0.055, 0.004, 0.035);
   noteGroup.add(seal);
+  // "Di luarnya hanya tertulis satu huruf: M" — tulisan tangan di sisi luar kertas
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const g = cv.getContext('2d');
+  g.strokeStyle = '#5a2140'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); // goresan sekali tarik, sedikit miring
+  g.moveTo(20, 106); g.quadraticCurveTo(30, 60, 42, 24); g.quadraticCurveTo(52, 58, 62, 84);
+  g.quadraticCurveTo(78, 50, 96, 22); g.quadraticCurveTo(96, 66, 106, 104); g.quadraticCurveTo(110, 110, 118, 100);
+  g.stroke();
+  const inkTex = new THREE.CanvasTexture(cv);
+  inkTex.colorSpace = THREE.SRGBColorSpace; inkTex.anisotropy = 8;
+  const ink = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05),
+    new THREE.MeshStandardMaterial({ map: inkTex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  ink.rotation.x = -Math.PI / 2;
+  ink.position.set(-0.045, 0.0026, 0.036);
+  noteGroup.add(ink);
   noteGroup.position.copy(NOTE_POS);
   noteGroup.rotation.y = 0.35;
   scene.add(noteGroup);
@@ -191,7 +237,7 @@ const notePaperMat = new THREE.MeshStandardMaterial({
 
 // ── Meja SOS ─────────────────────────────────────────────────
 {
-  const tableMat = new THREE.MeshStandardMaterial({ color: 0x2a6a2a, roughness: 0.7 });
+  const tableMat = new THREE.MeshStandardMaterial({ color: 0xc9992b, roughness: 0.7 }); // "meja kuning" di naskah & petunjuk
   const legMat   = new THREE.MeshStandardMaterial({ color: 0x1f1f1f, roughness: 0.4, metalness: 0.6 });
   const top = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.05, 0.8), tableMat);
   top.position.set(CX, 0.75, SOS_Z);
@@ -219,7 +265,7 @@ const notePaperMat = new THREE.MeshStandardMaterial({
 // ── Prop trigger akhir lorong ────────────────────────────────
 const exitPropGroup = new THREE.Group();
 const exitPropLight = new THREE.PointLight(0xff79c6, 2.2, 6, 2);
-let exitPropOrb;
+let exitPropOrb, exitPropObstacle;
 {
   const pMat = new THREE.MeshStandardMaterial({ color: 0xff79c6, emissive: 0xff79c6, emissiveIntensity: 0.6 });
   const bMat = new THREE.MeshStandardMaterial({ color: 0x1e1e30, roughness: 0.6 });
@@ -237,10 +283,11 @@ let exitPropOrb;
   scene.add(exitPropGroup);
   exitPropLight.position.set(CX, 2.8, EXIT_Z);
   scene.add(exitPropLight);
-  addWorldObstacle(CX - 0.12, CX + 0.12, EXIT_Z - 0.12, EXIT_Z + 0.12);
+  exitPropObstacle = addWorldObstacle(CX - 0.12, CX + 0.12, EXIT_Z - 0.12, EXIT_Z + 0.12);
 }
 export function hideExitProp() {
   exitPropGroup.visible = false;
+  setObstacleActive(exitPropObstacle, false); // tiangnya hilang → rintangannya juga
   exitPropLight.intensity = 0; // jangan remove: jumlah lampu tetap → tanpa compile ulang shader
 }
 
@@ -290,23 +337,10 @@ export { sideRoomTransform, sideRoomToWorld };
 // Lampu dibuat sejak awal & hanya diubah intensitasnya — jumlah lampu tetap
 // (menambah/menghapus lampu saat runtime = compile ulang semua shader → lag).
 // Di atas meja guru (pojok depan sisi jendela — kelas cabang berjendela di dinding kiri lokal)
-export const SECRET_ITEM_POS = sideRoomToWorld(CORRIDOR_DOOR_SLOTS[SECRET_ROOM_SLOT], -CLASS_LAYOUT.teacherX, 1.0, -HALF_D + 1.3);
+export const SECRET_ITEM_POS = sideRoomToWorld(CORRIDOR_DOOR_SLOTS[SECRET_ROOM_SLOT], -CLASS_LAYOUT.teacherX, 0.817, -HALF_D + 1.45);
 export const secretItem = new THREE.Group();
 const secretLight = new THREE.PointLight(0xff79c6, 0, 3.2, 2);
-{
-  const envMat  = new THREE.MeshStandardMaterial({ color: 0xe6d2b4, roughness: 0.85, emissive: 0xff79c6, emissiveIntensity: 0.07 });
-  const sealMat = new THREE.MeshStandardMaterial({ color: 0xc2185b, emissive: 0xff2d7a, emissiveIntensity: 0.5, roughness: 0.4 });
-  secretItem.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.012), envMat));
-  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 20), sealMat);
-  seal.rotation.x = Math.PI / 2;
-  seal.position.z = 0.009;
-  secretItem.add(seal);
-  secretItem.position.copy(SECRET_ITEM_POS);
-  secretItem.visible = false; // tampil saat kelasnya dibuka
-  scene.add(secretItem);
-  secretLight.position.copy(SECRET_ITEM_POS).setY(1.9);
-  scene.add(secretLight);
-}
+let secretSparkle = null;
 
 // ── Kenangan: satu benda di tiap kelas kosong lainnya ─────────
 function canvasTexture(w, h, draw) {
@@ -317,117 +351,205 @@ function canvasTexture(w, h, draw) {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
-const sparkleTex = canvasTexture(64, 64, (c, w) => {
-  const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,220,160,.8)');
-  g.addColorStop(1, 'rgba(255,200,120,0)');
-  c.fillStyle = g; c.fillRect(0, 0, w, w);
+// Kilau: inti kecil, pendar tipis, dan empat sinar halus — benda di bawahnya tetap terlihat
+const sparkleTex = canvasTexture(128, 128, (c, w) => {
+  const m = w / 2;
+  const glow = (r, stops) => {
+    const g = c.createRadialGradient(m, m, 0, m, m, r);
+    for (const [at, a] of stops) g.addColorStop(at, `rgba(255,240,222,${a})`);
+    c.fillStyle = g;
+  };
+  glow(m, [[0, 0.5], [0.18, 0.2], [0.5, 0.05], [1, 0]]);
+  c.fillRect(0, 0, w, w);
+  for (const a of [0, Math.PI / 2]) {
+    c.save();
+    c.translate(m, m); c.rotate(a); c.scale(1, 0.05); c.translate(-m, -m);
+    glow(m, [[0, 1], [0.35, 0.55], [1, 0]]);
+    c.fillRect(0, 0, w, w);
+    c.restore();
+  }
+  glow(m * 0.2, [[0, 1], [1, 0]]);
+  c.fillRect(0, 0, w, w);
 });
 
-function buildMemoryMesh(id) {
+/**
+ * Benda kenangan digambar TEGAK (muka +Z, atas +Y) karena dipakai dua kali: direbahkan di
+ * atas meja, lalu diperlihatkan di tangan Cuking saat diambil (hands.js).
+ * userData.hold: setengah lebar & tinggi (m); ring = digantung pada cincinnya.
+ */
+function buildMemoryItem(id) {
   const g = new THREE.Group();
+  const sheet = (w, h, tex, glow) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.85, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow, side: THREE.DoubleSide,
+  }));
   if (id === 'foto') {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.004, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0xf8f6f0, roughness: 0.8 }));
-    g.add(frame);
-    const photoTex = canvasTexture(64, 64, (c, w, h) => {
-      const sky = c.createLinearGradient(0, 0, 0, h);
-      sky.addColorStop(0, '#ffb38a'); sky.addColorStop(1, '#ff79c6');
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.003),
+      new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.8 })));
+    // "Aku dan Mika, main engklek di halaman" — mulai pudar
+    const photo = sheet(0.084, 0.084, canvasTexture(256, 256, (c, w, h) => {
+      const sky = c.createLinearGradient(0, 0, 0, h * 0.6);
+      sky.addColorStop(0, '#f0a583'); sky.addColorStop(1, '#f3c9a6');
       c.fillStyle = sky; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#3f6b2e'; c.fillRect(0, h * 0.72, w, h);
-      c.fillStyle = '#2b2440';
-      for (const x of [22, 42]) { c.beginPath(); c.arc(x, 30, 6, 0, Math.PI * 2); c.fill(); c.fillRect(x - 4, 36, 8, 14); }
-    });
-    const photo = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.084),
-      new THREE.MeshStandardMaterial({ map: photoTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: photoTex, emissiveIntensity: 0.25 }));
-    photo.rotation.x = -Math.PI / 2;
-    photo.position.set(0, 0.0025, -0.012);
+      c.fillStyle = '#d9a67e'; c.fillRect(0, 84, w, 62);                       // gedung sekolah
+      c.fillStyle = '#8f5a45'; c.fillRect(0, 74, w, 12);
+      c.fillStyle = '#a97a63'; for (let x = 14; x < w; x += 34) c.fillRect(x, 100, 18, 24);
+      c.fillStyle = '#b79c86'; c.fillRect(0, 146, w, h - 146);                 // halaman
+      c.strokeStyle = '#fff6e6'; c.lineWidth = 3;                              // kotak engklek dari kapur
+      for (const [x, y, s] of [[112, 222, 34], [112, 194, 30], [98, 170, 26], [128, 170, 26]]) c.strokeRect(x, y, s, s * 0.7);
+      const anak = (x, y, hair, shirt, arm) => {
+        c.lineCap = 'round'; c.strokeStyle = '#4a3b52'; c.lineWidth = 9;
+        c.beginPath(); c.moveTo(x - 5, y + 48); c.lineTo(x - 7, y + 82); c.moveTo(x + 6, y + 48); c.lineTo(x + 14, y + 66); c.stroke();
+        c.strokeStyle = shirt; c.lineWidth = 8;
+        c.beginPath(); c.moveTo(x - 10, y + 22); c.lineTo(x - 28, y + 22 - arm); c.moveTo(x + 10, y + 22); c.lineTo(x + 28, y + 26 - arm); c.stroke();
+        c.fillStyle = shirt; c.fillRect(x - 13, y + 14, 26, 38);
+        c.fillStyle = '#f2cdb0'; c.beginPath(); c.arc(x, y, 14, 0, 7); c.fill();
+        c.fillStyle = hair; c.beginPath(); c.arc(x, y - 3, 16, Math.PI, 0); c.fill();
+        return [x, y];
+      };
+      c.fillStyle = '#5a3f78'; c.fillRect(74, 88, 34, 46);                     // rambut panjang Mika
+      anak(91, 92, '#5a3f78', '#f4efe6', 14);
+      c.fillStyle = '#3b2852'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(91 + s * 14, 84); c.lineTo(91 + s * 12, 66); c.lineTo(91 + s * 3, 77); c.fill(); }
+      anak(176, 96, '#3a2c2a', '#2f2f36', 4);
+      c.fillStyle = 'rgba(255,238,214,.22)'; c.fillRect(0, 0, w, h);           // pudar
+    }), 0.16);
+    photo.position.set(0, 0.012, 0.0021);
     g.add(photo);
-    g.rotation.y = -0.4;
+    g.userData.hold = { halfW: 0.05, halfH: 0.06, lift: 0.002 };
   } else if (id === 'gantungan') {
     const metal = new THREE.MeshStandardMaterial({ color: 0xc0c0c8, metalness: 0.8, roughness: 0.3 });
-    const pink  = new THREE.MeshStandardMaterial({ color: 0xff9ad5, roughness: 0.5, emissive: 0xff79c6, emissiveIntensity: 0.2 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 8, 20), metal);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(-0.04, 0.004, 0);
-    g.add(ring);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 12), pink);
-    head.scale.y = 0.85;
-    head.position.set(0.02, 0.026, 0);
-    g.add(head);
+    const pink  = new THREE.MeshStandardMaterial({ color: 0xf08fc8, roughness: 0.5, emissive: 0xff79c6, emissiveIntensity: 0.12 });
+    const dark  = new THREE.MeshStandardMaterial({ color: 0x3a1f33, roughness: 0.4 });
+    const blush = new THREE.MeshStandardMaterial({ color: 0xffd0e6, roughness: 0.6 });
+    const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+    const ball = new THREE.SphereGeometry(1, 20, 14);
+    // Cincin → tiga mata rantai → kepala kucing
+    add(new THREE.TorusGeometry(0.016, 0.0021, 8, 24), metal, 0, 0, -0.012);
+    const link = new THREE.TorusGeometry(0.0052, 0.0013, 6, 12);
+    [-0.0195, -0.027, -0.0345].forEach((y, i) => { add(link, metal, 0, y, -0.012).rotation.y = i % 2 ? 0 : Math.PI / 2; });
+    add(ball, pink, 0, -0.064, 0, 0.031, 0.026, 0.017);
     for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.022, 8), pink);
-      ear.position.set(0.02 + s * 0.016, 0.054, 0);
+      const ear = add(new THREE.ConeGeometry(0.011, 0.02, 4), pink, s * 0.018, -0.041, 0, 1, 1, 0.6);
       ear.rotation.z = -s * 0.35;
-      g.add(ear);
+      add(ball, dark, s * 0.0115, -0.062, 0.0152, 0.0032, 0.0042, 0.002);     // mata
+      add(ball, blush, s * 0.0185, -0.07, 0.0118, 0.0042, 0.0028, 0.002);     // pipi
+      for (const k of [0, 1]) add(ball, dark, s * 0.024, -0.0665 - k * 0.0055, 0.0098, 0.006, 0.0005, 0.0005).rotation.y = s * 0.6; // kumis
     }
+    add(ball, dark, 0, -0.0675, 0.0166, 0.0022, 0.0015, 0.0012);              // hidung
+    g.userData.hold = { halfW: 0.031, halfH: 0.05, lift: 0.0165, ring: true };
   } else if (id === 'skor') {
-    const sheetTex = canvasTexture(128, 160, (c, w, h) => {
-      c.fillStyle = '#fbf7ec'; c.fillRect(0, 0, w, h);
+    g.add(sheet(0.13, 0.16, canvasTexture(384, 480, (c, w, h) => {
+      c.scale(3, 3); // digambar pada kisi 128 × 160
+      c.fillStyle = '#efe8d6'; c.fillRect(0, 0, 128, 160);
       c.strokeStyle = '#9aa7c7'; c.lineWidth = 1;
       for (let i = 0; i <= 6; i++) {
         c.beginPath(); c.moveTo(14 + i * 17, 14); c.lineTo(14 + i * 17, 116); c.stroke();
         c.beginPath(); c.moveTo(14, 14 + i * 17); c.lineTo(116, 14 + i * 17); c.stroke();
       }
-      c.font = 'bold 13px sans-serif'; c.textAlign = 'center';
+      c.font = 'bold 13px "Segoe Print", "Comic Sans MS", cursive'; c.textAlign = 'center';
       for (let r = 0; r < 6; r++) for (let k = 0; k < 6; k++) {
         if ((r * 7 + k * 3) % 4 === 0) continue;
-        c.fillStyle = (r + k) % 2 ? '#e0559b' : '#3b5ba5';
+        c.fillStyle = (r + k) % 2 ? '#c94486' : '#3b5ba5';
         c.fillText((r * 5 + k) % 3 ? 'S' : 'O', 22.5 + k * 17, 27 + r * 17);
       }
-      c.fillStyle = '#c2185b'; c.font = 'bold 11px sans-serif';
-      c.fillText('Mika 41 - Cuking 38', w / 2, 140);
-    });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.16),
-      new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.85, emissive: 0xffffff, emissiveMap: sheetTex, emissiveIntensity: 0.18 }));
-    sheet.rotation.x = -Math.PI / 2;
-    sheet.rotation.z = 0.3;
-    sheet.position.y = 0.002;
-    g.add(sheet);
+      c.fillStyle = '#b01f56'; c.font = 'bold 9.5px "Segoe Print", "Comic Sans MS", cursive';
+      c.fillText('Mika 41 — Cuking 38', 64, 134);
+      c.font = '8.5px "Segoe Print", "Comic Sans MS", cursive';
+      c.fillText(L('Revans kapan-kapan!', 'Rematch someday!'), 64, 149);
+    }), 0.12));
+    g.userData.hold = { halfW: 0.065, halfH: 0.08, lift: 0.002 };
   } else if (id === 'kupon') {
-    const couponTex = canvasTexture(128, 64, (c, w, h) => {
-      c.fillStyle = '#ffd6ea'; c.fillRect(0, 0, w, h);
-      c.setLineDash([5, 4]); c.strokeStyle = '#c2185b'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8);
-      c.fillStyle = '#c2185b'; c.textAlign = 'center';
-      c.font = 'bold 15px sans-serif'; c.fillText(L('KUPON ES TEH', 'ICED TEA COUPON'), w / 2, 26);
-      c.font = '12px sans-serif'; c.fillText(L('Beli 1 Gratis 1 ♥', 'Buy 1 Get 1 ♥'), w / 2, 46);
-    });
-    const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075),
-      new THREE.MeshStandardMaterial({ map: couponTex, roughness: 0.85, emissive: 0xffffff, emissiveMap: couponTex, emissiveIntensity: 0.2 }));
-    paper.rotation.x = -Math.PI / 2;
-    paper.rotation.z = -0.5;
-    paper.position.y = 0.002;
-    g.add(paper);
+    g.add(sheet(0.15, 0.075, canvasTexture(512, 256, (c, w, h) => {
+      c.scale(4, 4); // digambar pada kisi 128 × 64
+      c.fillStyle = '#f6c6dc'; c.fillRect(0, 0, 128, 64);
+      c.setLineDash([5, 4]); c.strokeStyle = '#b3204a'; c.lineWidth = 2; c.strokeRect(4, 4, 120, 56);
+      c.fillStyle = '#b3204a'; c.textAlign = 'center';
+      c.font = 'bold 14px "Segoe UI", sans-serif'; c.fillText(L('KUPON ES TEH', 'ICED TEA COUPON'), 64, 27);
+      c.font = '11px "Segoe UI", sans-serif'; c.fillText(L('Beli 1 Gratis 1 ♥', 'Buy 1 Get 1 ♥'), 64, 45);
+    }), 0.12));
+    g.userData.hold = { halfW: 0.075, halfH: 0.0375, lift: 0.002 };
   }
-  // Kilau kecil di atas benda agar mudah ditemukan
-  const sparkle = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: sparkleTex, color: 0xffe2a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  return g;
+}
+
+/** Kilau kecil di atas benda agar mudah ditemukan. */
+function makeSparkle(color, size) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sparkleTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
-  sparkle.scale.setScalar(0.22);
+  sp.scale.setScalar(size);
+  return sp;
+}
+const MEMORY_YAW = { foto: -0.4, gantungan: 0.5, skor: 0.3, kupon: -0.5 };
+/** Benda direbahkan (muka ke atas) + kilaunya. */
+function layOnDesk(item, yaw) {
+  const g = new THREE.Group();
+  const flat = new THREE.Group();
+  flat.rotation.set(-Math.PI / 2, 0, yaw);
+  flat.position.y = item.userData.hold.lift;
+  flat.add(item);
+  g.add(flat);
+  const sparkle = makeSparkle(0xffe2a8, 0.16);
   sparkle.position.y = 0.16;
   g.add(sparkle);
   g.userData.sparkle = sparkle;
   return g;
 }
 
+// ── Surat bersegel: amplop tertutup di meja guru kelas rahasia ──
+{
+  const paperTex = canvasTexture(480, 320, (c, w, h) => {
+    c.fillStyle = '#d9c4a0'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(${i % 2 ? '120,90,50' : '255,245,220'},${(i % 7) * 0.008})`; c.fillRect((i * 97) % w, (i * 57) % h, 3, 1); }
+    // Lipatan samping & bawah, lalu lidah amplop yang menutup dari atas
+    c.strokeStyle = 'rgba(96,68,34,.45)'; c.lineWidth = 2.5; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(0, h); c.lineTo(w * 0.44, h * 0.5); c.moveTo(w, h); c.lineTo(w * 0.56, h * 0.5); c.stroke();
+    c.fillStyle = '#e2cfad'; c.shadowColor = 'rgba(70,45,15,.5)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(w / 2 - 14, h * 0.6); c.quadraticCurveTo(w / 2, h * 0.65, w / 2 + 14, h * 0.6); c.lineTo(w, 0); c.closePath(); c.fill();
+    c.shadowColor = 'transparent'; c.stroke();
+  });
+  const plain = new THREE.MeshStandardMaterial({ color: 0xd9c4a0, roughness: 0.85 });
+  const front = new THREE.MeshStandardMaterial({ map: paperTex, roughness: 0.85, emissive: 0xff79c6, emissiveIntensity: 0.05 });
+  const sealMat = new THREE.MeshStandardMaterial({ color: 0xc2185b, emissive: 0xff2d7a, emissiveIntensity: 0.35, roughness: 0.4 });
+  // Rebah di meja (muka ke atas), sedikit miring
+  const envelope = new THREE.Group();
+  envelope.rotation.set(-Math.PI / 2, 0, 0.22);
+  envelope.add(new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.008), [plain, plain, plain, plain, front, plain]));
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.006, 24), sealMat);
+  seal.rotation.x = Math.PI / 2;
+  seal.position.set(0, -0.02, 0.006);
+  envelope.add(seal);
+  secretItem.add(envelope);
+  secretSparkle = makeSparkle(0xff9ad5, 0.24);
+  secretSparkle.position.y = 0.13;
+  secretItem.add(secretSparkle);
+  secretItem.position.copy(SECRET_ITEM_POS);
+  secretItem.rotation.y = sideRoomTransform(CORRIDOR_DOOR_SLOTS[SECRET_ROOM_SLOT]).rotY + Math.PI; // terbaca dari sisi murid
+  secretItem.visible = false; // tampil saat kelasnya dibuka
+  scene.add(secretItem);
+  secretLight.position.copy(SECRET_ITEM_POS).setY(1.9);
+  scene.add(secretLight);
+}
+
 // Posisi lokal di kelas cabang (di atas meja siswa, tinggi daun meja 0.775)
 const deskTop = (pair, row) => { const d = classDesk(pair, row); return [d.x, 0.779, d.z]; };
 const MEMORY_LOCAL = {
   foto:      deskTop(2, 2),
-  gantungan: deskTop(1, 1),
+  gantungan: deskTop(1, 2), // meja kosong di belakang anggota OSIS yang sedang rapat
   skor:      deskTop(2, 1),
 };
 
-/** @type {{id:string, name:string, slot:number, pos:THREE.Vector3, mesh:THREE.Group}[]} */
+/** item = bendanya sendiri (dipegang Cuking saat diambil), mesh = benda di meja beserta kilaunya.
+ *  @type {{id:string, name:string, slot:number, pos:THREE.Vector3, item:THREE.Group, mesh:THREE.Group}[]} */
 export const memoryItems = Object.entries(MEMORIES).map(([id, m]) => {
   const slot = CORRIDOR_DOOR_SLOTS[m.slot];
   const pos = m.slot === CANTEEN_SLOT ? CANTEEN_MEMORY_POS.clone() : sideRoomToWorld(slot, ...MEMORY_LOCAL[id]);
-  const mesh = buildMemoryMesh(id);
+  const item = buildMemoryItem(id);
+  item.name = id;
+  const mesh = layOnDesk(item, MEMORY_YAW[id]);
   mesh.position.copy(pos);
   mesh.visible = false; // tampil saat kelasnya dibuka
   scene.add(mesh);
-  return { id, name: m.name, slot: m.slot, pos, mesh };
+  return { id, name: m.name, slot: m.slot, pos, item, mesh };
 });
 
 export const corridorDoors = [];
@@ -458,7 +580,7 @@ export const corridorDoors = [];
       const knob = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.11), knobMat);
       knob.position.set(0, 1.0, -s * (leafW - 0.07));
       pivot.add(knob);
-      return { pivot, openAngle: (isLeft ? 1 : -1) * (s < 0 ? 1 : -1) * Math.PI / 2 };
+      return { pivot, knob, openAngle: (isLeft ? 1 : -1) * (s < 0 ? 1 : -1) * Math.PI / 2 };
     });
 
     const fxSign = isLeft ? 1 : -1;
@@ -668,10 +790,12 @@ const canteenLights = CANTEEN_LIGHTS.map(([x, z]) => {
  * Buka pintu kelas lorong. Ruangannya sudah ada sejak awal; saat pertama dibuka
  * benda cerita di dalamnya (surat / kenangan) dimunculkan.
  * @param {object} d  entri corridorDoors
- * @param {{instant?:boolean, secretCollected?:boolean, memoriesCollected?:string[]}} [opts]
+ * @param {{instant?:boolean, wait?:number, secretCollected?:boolean, memoriesCollected?:string[]}} [opts]
+ *   wait = jeda (dtk) sebelum daun pintu berayun: tangan meraih gagangnya dulu
  */
 export function openCorridorDoor(d, opts = {}) {
   d.isOpen = true;
+  d.wait = opts.instant ? 0 : opts.wait || 0;
   if (opts.instant) for (const lf of d.leaves) lf.pivot.rotation.y = lf.openAngle;
   if (d.classroomBuilt) return;
   d.classroomBuilt = true; // "sudah pernah dibuka" — nama lama dipertahankan
@@ -685,6 +809,13 @@ export function openCorridorDoor(d, opts = {}) {
     secretLight.intensity = 1.6;
   }
   if (d.memory && !(opts.memoriesCollected || []).includes(d.memory.id)) d.memory.mesh.visible = true;
+}
+
+/** Gagang pintu kelas lorong yang paling dekat dengan sebuah titik; ikut berayun bersama daunnya. */
+export function corridorDoorHandle(d, near) {
+  const side = Math.sign(near.x - d.slotX) || 1; // sisi daun pintu tempat pemain berdiri
+  const lf = d.leaves.reduce((a, b) => (Math.abs(a.pivot.position.z + a.knob.position.z - near.z) <= Math.abs(b.pivot.position.z + b.knob.position.z - near.z) ? a : b));
+  return holdHandle(lf.pivot, side * 0.055, lf.knob.position.y, lf.knob.position.z);
 }
 
 export function takeSecretItem() {
@@ -702,11 +833,28 @@ initCollisionDoorState(
   { get isBackDoorOpen() { return doors.backOpen; }, get isEndDoorOpen() { return doors.endOpen; } },
   corridorDoors
 );
+// Daun pintu yang terbuka ikut menahan pemain (arahnya sama dengan sudut buka di updateWorld)
+// swing: engsel tiap daun (+ arah ke tengah bukaan), arah bukanya & panjang daun — dipakai
+// juga oleh player.stepBackFromDoor
+for (const d of corridorDoors) {
+  const len = CORRIDOR_DOOR_PANEL_WIDTH / 2;
+  d.swing = {
+    out: { x: d.isLeft ? 1 : -1, z: 0 }, len, // berayun ke arah lorong
+    hinges: [-1, 1].map(s => ({ x: d.slotX, z: d.slotZ + s * len, inward: { x: 0, z: -s } })),
+  };
+  for (const h of d.swing.hinges) addDoorLeaf(h, d.swing.out, h.inward, len, () => d.isOpen);
+}
+export const BACK_DOOR_SWING = {
+  out: { x: 0, z: -1 }, len: BACK_DOOR_GAP.width,
+  hinges: [{ x: BACK_DOOR_GAP.xLeft, z: BACK_WALL_Z, inward: { x: 1, z: 0 } }],
+};
+addDoorLeaf(BACK_DOOR_SWING.hinges[0], BACK_DOOR_SWING.out, BACK_DOOR_SWING.hinges[0].inward, BACK_DOOR_SWING.len, () => doors.backOpen);
+addDoorLeaf({ x: CX - EXIT_DOOR_GAP.width / 2, z: END_Z }, { x: 0, z: 1 }, { x: 1, z: 0 }, EXIT_DOOR_GAP.width, () => doors.endOpen);
 
 // ═══════════════════════════════════════════════════════════════
 // TAMAN BELAKANG (EPILOG) — dibangun sejak awal, disembunyikan
 // ═══════════════════════════════════════════════════════════════
-const fieldGroup = createField();
+const fieldGroup = mergeStaticMeshes(createField()); // ±200 pohon, pagar & bangku → satu mesh per material
 fieldGroup.add(createGardenAtmosphere()); // rumput bergoyang, daun gugur, pegunungan, gedung sekolah
 fieldGroup.visible = false;
 scene.add(fieldGroup);
@@ -1014,22 +1162,26 @@ export function zoneAt(x, z) {
 // ═══════════════════════════════════════════════════════════════
 // ANIMASI DUNIA (per frame)
 // ═══════════════════════════════════════════════════════════════
-const DOOR_LERP_SPEED     = 0.08;
-const END_DOOR_LERP_SPEED = 0.03; // pintu akhir lorong pelan — momen sinematik
+// Laju ayunan pintu per DETIK (bukan per frame): sama cepat di layar 30, 60, atau 144 Hz
+const DOOR_SWING     = 5;
+const END_DOOR_SWING = 1.83; // pintu akhir lorong pelan — momen sinematik
 
 export function updateWorld(delta, time, secretCollected) {
-  backDoorPivot.rotation.y = THREE.MathUtils.lerp(backDoorPivot.rotation.y, doors.backOpen ? Math.PI / 2 : 0, DOOR_LERP_SPEED);
+  if (backDoorWait > 0) backDoorWait -= delta;
+  backDoorPivot.rotation.y = THREE.MathUtils.damp(backDoorPivot.rotation.y, doors.backOpen && backDoorWait <= 0 ? Math.PI / 2 : 0, DOOR_SWING, delta);
   for (const d of corridorDoors) {
-    for (const lf of d.leaves) lf.pivot.rotation.y = THREE.MathUtils.lerp(lf.pivot.rotation.y, d.isOpen ? lf.openAngle : 0, DOOR_LERP_SPEED);
+    if (d.wait > 0) { d.wait -= delta; continue; } // tangan masih menuju gagang
+    for (const lf of d.leaves) lf.pivot.rotation.y = THREE.MathUtils.damp(lf.pivot.rotation.y, d.isOpen ? lf.openAngle : 0, DOOR_SWING, delta);
   }
+  moveHeldHandle();
   updateCeilingFans(delta);
-  endDoorPivot.rotation.y = THREE.MathUtils.lerp(endDoorPivot.rotation.y, doors.endOpen ? -Math.PI / 2 : 0, END_DOOR_LERP_SPEED);
+  endDoorPivot.rotation.y = THREE.MathUtils.damp(endDoorPivot.rotation.y, doors.endOpen ? -Math.PI / 2 : 0, END_DOOR_SWING, delta);
 
   // Denyut halus penanda (tetap di bawah ambang bloom — kertas tidak menyilaukan)
   if (noteGroup.visible) notePaperMat.emissiveIntensity = 0.03 + (Math.sin(time * 3) * 0.5 + 0.5) * 0.09;
   if (secretItem.visible) {
-    secretItem.rotation.y += delta * 1.4;
-    secretItem.position.y = SECRET_ITEM_POS.y + Math.sin(time * 2.2) * 0.05;
+    secretSparkle.material.opacity = 0.6 + Math.sin(time * 2.4) * 0.3;
+    secretSparkle.position.y = 0.13 + Math.sin(time * 1.7) * 0.02;
   }
   if (!secretCollected) {
     const pulse = Math.sin(time * 2.4);

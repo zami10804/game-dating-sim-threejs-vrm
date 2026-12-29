@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ceramicTexture, woodTexture, terrazzoTexture, canvasTexture, rng } from './textures.js';
+import { ceramicTexture, woodTexture, terrazzoTexture, ceilingTexture, canvasTexture, rng } from './textures.js';
 import { createWindow, createWallClock, boardTexture } from './scenery.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { L } from './i18n.js';
@@ -68,7 +68,7 @@ const materials = {
   // Cat dinding bawah dua warna (khas kelas di Indonesia) + lis pembatas
   dado: new THREE.MeshStandardMaterial({ color: 0x86a493, roughness: 0.75 }),
   dadoRail: new THREE.MeshStandardMaterial({ color: 0x5b7a68, roughness: 0.6 }),
-  ceiling: new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.95 }),
+  ceiling: new THREE.MeshStandardMaterial({ map: ceilingTexture(10, 14, 'kelas'), roughness: 0.95 }),
   // Rumah lampu memancarkan cahaya sendiri (emissive) agar tetap tampak menyala
   // di kelas cabang yang sengaja dibangun tanpa PointLight (lihat createClassroom).
   lamp: new THREE.MeshStandardMaterial({ color: 0xfff5dd, emissive: 0xfff5dd, emissiveIntensity: 1.0, roughness: 0.5 }),
@@ -909,7 +909,7 @@ export function createCorridor(opts = {}) {
   const corridorDadoMat = new THREE.MeshStandardMaterial({ color: 0x7f8fa6, roughness: 0.75 });
   const corridorRailMat = new THREE.MeshStandardMaterial({ color: 0x55647a, roughness: 0.6 });
   const corridorWallMat = new THREE.MeshStandardMaterial({ color: 0xd0c9bc, roughness: 0.85 });
-  const corridorCeilingMat = new THREE.MeshStandardMaterial({ color: 0xa9a49b, roughness: 0.95 });
+  const corridorCeilingMat = new THREE.MeshStandardMaterial({ map: ceilingTexture(corridorWidth, length, 'lorong'), color: 0xb5b0a6, roughness: 0.95 });
 
   // --- Lantai Lorong ---
   const corridorPlaneGeo = getPlaneGeometry(corridorWidth, length);

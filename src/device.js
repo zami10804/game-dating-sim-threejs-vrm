@@ -20,3 +20,6 @@ export const TOUCH = forced === '1' ? true
   : IS_COARSE;
 
 if (TOUCH) document.documentElement.classList.add('touch');
+
+/** Petunjuk tombol di layar sentuh: [E] = tombol ✋; "[J]", "[M]", … dibuang (tidak ada keyboard). */
+export const keyText = text => (TOUCH && text ? String(text).replace(/\[E\]/g, '[✋]').replace(/ \[[A-Z]\]/g, '') : text);

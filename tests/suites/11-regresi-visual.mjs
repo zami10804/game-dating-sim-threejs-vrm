@@ -118,10 +118,12 @@ export default async function (t) {
       pl.setFovOverride(22);                     // Mika memenuhi bingkai → perubahan seragam terlihat
     });
     await view(p, -3.8, 23.4, -3.8, 1.0, 26, 900);
+    await p.waitFor('Math.abs(__game.camera.fov - 22) < 0.05', 20000); // zoom selesai (lama saat FPS rendah)
     await p.eval(() => __game.freezeMika(true)); // pose baku: napas/kedip/menoleh tidak mengacak hasil
     await sleep(200);
     await check(t, p, 'mika-seragam-kamis', 815);
     await p.eval(async () => { __game.freezeMika(false); (await import('/src/player.js')).setFovOverride(null); });
+    await p.waitFor('Math.abs(__game.camera.fov - 60) < 0.05', 20000);
     await view(p, -3.8, 9, -3.8, 1.5, 30);
     await check(t, p, 'lorong', 815);
     await view(p, 3, 37, 5, 1.2, 45);

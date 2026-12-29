@@ -82,14 +82,21 @@ function load() {
 const data = load();
 const seenSet = new Set(data.seen);
 
-let _persistTimer = null;
+let _persistTimer = null, _saveWarned = false;
 let _wiped = false; // setelah "Hapus semua data", jangan tulis ulang saat halaman ditutup
 function persist(now = false) {
   if (_wiped) return;
   const write = () => {
     _persistTimer = null;
     data.seen = Array.from(seenSet);
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* penyimpanan penuh/diblokir */ }
+    // Penyimpanan penuh: progres lebih penting daripada foto lama — buang foto tertua lalu coba lagi
+    for (;;) {
+      try { localStorage.setItem(KEY, JSON.stringify(data)); return; } catch (e) {
+        if (data.photos.length) { data.photos.pop(); continue; }
+        if (!_saveWarned) { _saveWarned = true; window.dispatchEvent(new Event('game:save-failed')); }
+        return;
+      }
+    }
   };
   if (now) { if (_persistTimer) clearTimeout(_persistTimer); write(); return; }
   if (!_persistTimer) _persistTimer = setTimeout(write, 400);

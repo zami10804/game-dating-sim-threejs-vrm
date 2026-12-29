@@ -78,8 +78,7 @@ export default async function (t) {
     const v1 = await p.g('__game.voice');
     t.expect(v1.syllables > v0.syllables, `suara bicara: ${v1.syllables - v0.syllables} suku kata selama dialog Mika`);
     await p.press('Digit1');
-    await sleep(2300);
-    const barsOff = await p.g('!document.body.classList.contains("cine-bars")');
+    const barsOff = !!await p.waitFor('!document.body.classList.contains("cine-bars")', 5000); // normalnya ±1,7 dtk
     t.expect(barsOn && barsOff, `pilihan penting: bilah sinematik tampil (${barsOn}) lalu hilang setelah memilih (${barsOff})`);
 
     // Overlay FPS untuk uji perangkat: FPS · ms · draw call · segitiga · tingkat grafis
@@ -162,7 +161,7 @@ export default async function (t) {
     await p.eval(() => { const d = __w.corridorDoors[0]; if (!d.isOpen) __w.openCorridorDoor(d, { instant: true }); });
     const sw = await p.eval(() => { const v = __w.roomSwitchWorld('XI-A'); return [v.x, v.z]; });
     await p.eval((x, z) => { __game.teleport(x - 0.7, z + 0.3); __game.lookAt(x, 1.35, z); }, sw[0], sw[1]);
-    await sleep(500);
+    await p.waitInteraction('favor');
     const iaSw = await p.g('__game.interaction');
     await p.press('KeyE');
     await p.waitFor('__game.phone.favors.sinta === "done"', 4000);
@@ -180,12 +179,13 @@ export default async function (t) {
     await p.eval(() => { const d = __w.corridorDoors[3]; if (!d.isOpen) __w.openCorridorDoor(d, { instant: true }); });
     const desk = await p.eval(() => { const v = __w.roomLocalToWorld('XI-E', -3.3, 0.78, 2.2); return [v.x, v.z]; });
     await p.eval((x, z) => { __game.teleport(x, z - 0.75); __game.lookAt(x, 0.78, z); }, desk[0], desk[1]);
-    await sleep(400);
+    const iaDesk = await p.waitInteraction('favor');
     await p.press('KeyE');
     await p.waitFor('__game.phone.favors.rara === "done"', 4000);
     const ach = JSON.stringify(await p.g('__game.achievements'));
-    t.expect(raraFav === 'active' && (await p.g('__game.phone.envelope')) && ach.includes('diandalkan'),
-      `Rara: titipan diterima (${raraFav}) → surat di meja Bagas → semua titipan selesai, pencapaian "Bisa Diandalkan"`);
+    const envl = await p.g('__game.phone.envelope'), favs = JSON.stringify(await p.g('__game.phone.favors'));
+    t.expect(raraFav === 'active' && iaDesk && envl && ach.includes('diandalkan'),
+      `Rara: titipan diterima (${raraFav}) → surat di meja Bagas (sasaran ${iaDesk}, amplop ${envl}) → semua titipan selesai, pencapaian "Bisa Diandalkan" (${favs})`);
 
     // Oyen: minta ikan ke Bu Sri → berikan → Oyen makan lalu mengikuti
     await p.eval(() => { __game.teleport(2.6, 43.4); __game.lookAt(2.6, 1.1, 45.2); });

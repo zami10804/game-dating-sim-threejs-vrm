@@ -21,6 +21,7 @@
       window.T = function (id, en) { return lang === 'en' ? en : id; };
     })();
   </script>
+  <link rel="preload" href="/fonts/yeseva-one-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -35,113 +36,226 @@
 
     #app { width: 100%; height: 100%; }
 
+    /* ── IDENTITAS PEMBUKA ──
+       Judul → loading → cutscene → intro memakai warna, huruf & segel M yang sama.
+       Latar 3D-nya diatur src/title-scene.js. */
+    @font-face {
+      font-family: 'Yeseva One'; font-weight: 400; font-style: normal; font-display: swap;
+      src: url('/fonts/yeseva-one-latin.woff2') format('woff2');
+    }
+    :root {
+      --display: 'Yeseva One', Georgia, 'Times New Roman', serif;
+      --letter: Georgia, 'Times New Roman', serif;
+      --cream: #fff3e6; --gold: #f1c27d; --pink: #ff79c6; --ink: #1b0c1e;
+      --night: 22, 10, 28;
+      --night-bg: radial-gradient(115% 95% at 76% 34%, #6b3d4a 0%, #371b38 42%, #160a1c 100%);
+      --cta: linear-gradient(100deg, #ff8fcf 0%, #ff79c6 42%, #c79bfa 100%);
+    }
+    /* Setelah True End: "Lepaskan" = fajar yang tenang, "Tetap" = senja yang berhenti */
+    body.title-released { --night: 10, 22, 40; --night-bg: radial-gradient(115% 95% at 76% 34%, #7d8791 0%, #2b4460 46%, #0c1828 100%); }
+    body.title-stay { --night: 34, 11, 16; --night-bg: radial-gradient(115% 95% at 76% 34%, #a35a3a 0%, #552329 46%, #210b12 100%); }
+
+    /* HUD permainan belum relevan selama layar pembuka (latar 3D-nya terlihat) */
+    body.opening #hud, body.opening #hud-clock, body.opening #hud-fps, body.opening #compass, body.opening #controls-hint,
+    body.opening #crosshair, body.opening #toasts, body.opening #interact-prompt { visibility: hidden !important; }
+
+    .cta {
+      position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 12px; overflow: hidden;
+      min-height: 54px; padding: 10px 30px; border: 0; border-radius: 14px; cursor: pointer;
+      font: 700 1.06rem/1.2 'Segoe UI', system-ui, sans-serif; letter-spacing: .3px; color: var(--ink); background: var(--cta);
+      box-shadow: 0 10px 30px rgba(255,121,198,.28), inset 0 1px 0 rgba(255,255,255,.45);
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .cta::after { /* kilap yang lewat sekali saat disorot */
+      content: ''; position: absolute; top: 0; bottom: 0; left: -45%; width: 34%; transform: skewX(-18deg);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); opacity: 0;
+    }
+    .cta:hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 14px 38px rgba(255,121,198,.42), inset 0 1px 0 rgba(255,255,255,.5); }
+    .cta:hover::after { opacity: 1; left: 115%; transition: left .7s ease; }
+    .cta:active { transform: translateY(0) scale(.985); filter: brightness(.96); }
+    .ts-ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .ts-ico.solid { fill: currentColor; stroke: none; }
+    #title-screen button:focus-visible, #intro-screen button:focus-visible, #cutscene button:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+
     /* ── LAYAR JUDUL ── */
-    #title-screen {
-      position: fixed; inset: 0; z-index: 500;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      background: linear-gradient(160deg, #0a0a1a 0%, #1a0a2a 100%);
+    #title-screen { position: fixed; inset: 0; z-index: 500; overflow: hidden; color: var(--cream); }
+    #title-screen .ts-shade, #title-screen .ts-veil { position: absolute; inset: 0; }
+    #title-screen .ts-shade {
+      background-image:
+        linear-gradient(90deg, rgba(var(--night),.95) 0%, rgba(var(--night),.86) 24%, rgba(var(--night),.46) 45%, rgba(var(--night),0) 66%),
+        linear-gradient(0deg, rgba(var(--night),.72) 0%, rgba(var(--night),0) 24%),
+        radial-gradient(40% 46% at 72% 16%, rgba(255,190,112,.26) 0%, rgba(255,160,96,.09) 55%, rgba(255,160,96,0) 100%); /* pendar jendela */
+    }
+    body.title-released #title-screen .ts-shade { background-color: rgba(96,140,190,.26); }
+    body.title-stay #title-screen .ts-shade { background-color: rgba(190,62,40,.2); }
+    /* Penutup sampai ruang kelas & Mika siap digambar */
+    #title-screen .ts-veil { background: var(--night-bg); transition: opacity 1.5s ease; }
+    body.scene-ready #title-screen .ts-veil { opacity: 0; }
+
+    #title-screen .ts-col {
+      position: absolute; top: 0; bottom: 0; left: clamp(28px, 6.4vw, 136px); width: min(380px, calc(100vw - 56px));
+      display: flex; flex-direction: column; justify-content: center; padding: 28px 0 76px;
     }
     #title-screen h1 {
-      font-size: clamp(2.4rem, 6vw, 4.2rem);
-      font-weight: 800;
-      background: linear-gradient(135deg, #ff79c6, #bd93f9);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      letter-spacing: 2px;
-      margin-bottom: 10px;
-      text-shadow: none;
+      font: 400 clamp(3.2rem, min(7.6vw, 13vh), 8.4rem)/.86 var(--display); color: var(--cream);
+      margin: 0 0 .2em -.03em; white-space: nowrap; text-shadow: 0 4px 34px rgba(0,0,0,.35);
     }
-    #title-screen .subtitle {
-      font-size: 1rem; color: #8b92a6; margin-bottom: 48px; letter-spacing: 1px;
+    #title-screen h1 span { display: block; }
+    #title-screen h1 .l1 { font-size: .58em; line-height: 1; margin-left: .06em; }
+    #title-screen h1 .l2 { font-size: 1.28em; }
+    #title-screen h1 .seal { width: .56em; height: .56em; margin-left: .1em; vertical-align: -.02em; transform: rotate(-9deg); }
+    .seal { overflow: visible; filter: drop-shadow(0 .06em .09em rgba(0,0,0,.45)); }
+    #title-screen .ts-tag { font: italic 400 1.22rem/1.3 var(--letter); color: var(--gold); letter-spacing: .2px; }
+    #title-screen .subtitle { margin-top: 6px; font-size: .92rem; line-height: 1.5; color: rgba(255,243,230,.8); }
+    #title-screen .ngplus { margin-top: 12px; font-size: .82rem; line-height: 1.5; color: var(--gold); }
+
+    #title-screen .ts-menu { display: flex; flex-direction: column; margin-top: clamp(18px, 4.4vh, 44px); max-width: 330px; }
+    #title-screen .menu-btn { font-family: inherit; cursor: pointer; border: 0; }
+    #title-screen .menu-btn.primary { margin-bottom: 10px; justify-content: flex-start; padding-left: 20px; text-align: left; }
+    #title-screen .menu-btn small { display: block; margin-top: 3px; font-size: .76rem; font-weight: 600; letter-spacing: .2px; opacity: .78; }
+    #title-screen .menu-btn.item {
+      position: relative; display: flex; align-items: center; gap: 14px; min-height: 42px; padding: 8px 14px 8px 20px;
+      background: none; color: rgba(255,243,230,.88); border-radius: 10px; text-align: left;
+      font-size: 1rem; font-weight: 500; line-height: 1.25; transition: color .16s ease, background .16s ease, padding-left .16s ease;
     }
-    #title-screen .menu-btn {
-      padding: 14px 44px; font-size: 1.05rem; font-weight: 700;
-      border-radius: 50px; cursor: pointer; border: none;
-      background: linear-gradient(135deg, #ff79c6, #bd93f9);
-      color: #0a0a1a; margin: 8px; font-family: inherit;
-      transition: transform .15s, box-shadow .15s;
-      letter-spacing: .5px;
+    #title-screen .menu-btn.item::before {
+      content: ''; position: absolute; left: 0; top: 50%; width: 3px; height: 0; border-radius: 3px; background: var(--pink);
+      transform: translateY(-50%); transition: height .16s ease;
     }
-    #title-screen .menu-btn:hover { transform: scale(1.06); box-shadow: 0 0 22px #ff79c660; }
-    #title-screen .menu-btn.secondary {
-      background: transparent; color: #8b92a6;
-      border: 2px solid #3a3a5a;
+    #title-screen .menu-btn.item:hover, #title-screen .menu-btn.item:focus-visible { color: #fff; background: rgba(255,255,255,.08); padding-left: 25px; }
+    #title-screen .menu-btn.item:hover::before, #title-screen .menu-btn.item:focus-visible::before { height: 22px; }
+    #title-screen .menu-btn.item:active { background: rgba(255,121,198,.18); }
+    #title-screen .menu-btn.item .ts-ico { color: #ffa6d8; }
+    #title-screen .menu-row { display: flex; gap: 4px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid rgba(255,243,230,.16); }
+    #title-screen .menu-btn.small {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 11px; border-radius: 10px; background: none;
+      font-size: .86rem; font-weight: 500; color: rgba(255,243,230,.8); white-space: nowrap; transition: color .16s ease, background .16s ease;
     }
-    #title-screen .menu-btn.secondary:hover { border-color: #ff79c6; color: #ff79c6; }
-    #title-screen .menu-btn small {
-      display: block; font-size: .7rem; font-weight: 600; letter-spacing: 1px; opacity: .75; margin-top: 2px;
+    #title-screen .menu-btn.small:first-child { margin-left: 9px; }
+    #title-screen .menu-btn.small .ts-ico { width: 17px; height: 17px; }
+    #title-screen .menu-btn.small:hover, #title-screen .menu-btn.small:focus-visible { color: #fff; background: rgba(255,255,255,.08); }
+
+    #title-screen .credits {
+      position: absolute; left: clamp(28px, 6.4vw, 136px); bottom: 20px; max-width: min(640px, calc(100vw - 56px));
+      font-size: .7rem; line-height: 1.6; color: rgba(255,243,230,.62);
     }
-    #title-screen .menu-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
-    #title-screen .menu-btn.small { padding: 10px 22px; font-size: .88rem; }
-    #title-screen .ngplus { margin-top: 18px; font-size: .8rem; color: #bd93f9; letter-spacing: .5px; }
-    /* Setelah True End: "Lepaskan" = fajar yang tenang, "Tetap" = senja yang berhenti */
-    body.title-released #title-screen { background: linear-gradient(170deg, #0c1624 0%, #22344c 55%, #6b5a52 100%); }
-    body.title-released #title-screen h1 { background: linear-gradient(135deg, #8be9fd, #f1e3b0); -webkit-background-clip: text; background-clip: text; }
-    body.title-released #title-screen .ngplus { color: #8be9fd; }
-    body.title-stay #title-screen { background: linear-gradient(160deg, #160a10 0%, #3a1a24 60%, #5a2e1c 100%); }
-    body.title-stay #title-screen h1 { background: linear-gradient(135deg, #f1c27d, #ff79c6); -webkit-background-clip: text; background-clip: text; }
-    body.title-stay #title-screen .ngplus { color: #f1c27d; }
-    #title-screen .credits { margin-top: 40px; font-size: 0.75rem; color: #44445a; }
-    #title-screen .menu-btn.mg { padding: 10px 26px; font-size: .9rem; margin-top: 2px; }
-    @media (max-height: 520px) {
-      #title-screen { justify-content: flex-start; padding-top: 14px; overflow-y: auto; }
-      #title-screen .subtitle { margin-bottom: 12px; }
-      #title-screen .menu-btn { margin: 4px; padding: 10px 32px; }
-      #title-screen .credits { margin-top: 12px; }
+
+    /* Masuk berurutan: logo → menu → kredit */
+    #title-screen .ts-in { animation: tsIn .8s cubic-bezier(.2,.75,.25,1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+    @keyframes tsIn { from { opacity: 0; transform: translateY(14px); } }
+    /* Menuju layar loading: teks menyingkir, penutup menutup adegan */
+    #title-screen.leaving { pointer-events: none; }
+    #title-screen.leaving .ts-col, #title-screen.leaving .credits { opacity: 0; transform: translateX(-16px); transition: opacity .35s ease, transform .45s ease; }
+    #title-screen.leaving .ts-veil { opacity: 1 !important; transition-duration: .55s; }
+
+    /* Monitor besar: teks & tombol tumbuh bersama logonya */
+    @media (min-width: 1500px) and (min-height: 860px) {
+      #title-screen .ts-col { width: 480px; padding-bottom: 96px; }
+      #title-screen .ts-tag { font-size: 1.65rem; }
+      #title-screen .subtitle { font-size: 1.14rem; margin-top: 8px; }
+      #title-screen .ngplus { font-size: 1rem; }
+      #title-screen .ts-menu { max-width: 410px; }
+      #title-screen .menu-btn.primary { min-height: 66px; padding-left: 26px; gap: 16px; font-size: 1.3rem; border-radius: 16px; margin-bottom: 12px; }
+      #title-screen .menu-btn small { font-size: .92rem; }
+      #title-screen .menu-btn.item { min-height: 52px; padding-left: 26px; gap: 18px; font-size: 1.2rem; }
+      #title-screen .menu-btn.item:hover, #title-screen .menu-btn.item:focus-visible { padding-left: 32px; }
+      #title-screen .menu-btn.small { min-height: 46px; gap: 10px; padding: 8px 14px; font-size: 1.04rem; }
+      #title-screen .menu-btn.small:first-child { margin-left: 12px; }
+      #title-screen .ts-ico { width: 24px; height: 24px; }
+      #title-screen .menu-btn.small .ts-ico { width: 20px; height: 20px; }
+      #title-screen .credits { bottom: 28px; max-width: 800px; font-size: .84rem; }
     }
+    /* Laptop berlayar pendek: semua tombol (hingga 5 + 3) tetap di atas kredit */
+    @media (max-height: 700px) {
+      #title-screen .ts-col { padding: 14px 0 60px; }
+      #title-screen h1 { font-size: clamp(3rem, min(7.6vw, 11.4vh), 5rem); }
+      #title-screen .ngplus { margin-top: 8px; font-size: .78rem; line-height: 1.4; }
+      #title-screen .ts-menu { margin-top: 16px; }
+      #title-screen .menu-btn.primary { min-height: 48px; padding-top: 7px; padding-bottom: 7px; margin-bottom: 6px; }
+      #title-screen .menu-btn.item { min-height: 35px; padding-top: 5px; padding-bottom: 5px; font-size: .95rem; }
+      #title-screen .menu-row { margin-top: 6px; padding-top: 6px; }
+      #title-screen .credits { bottom: 12px; line-height: 1.45; }
+    }
+    /* Jendela pendek (ponsel mendatar) */
+    @media (max-height: 560px) {
+      #title-screen .ts-col { left: max(26px, env(safe-area-inset-left)); width: min(430px, 58vw); padding: 10px 0 40px; }
+      #title-screen h1 { font-size: clamp(2.1rem, 12vh, 3.4rem); line-height: 1; margin-bottom: 2px; }
+      #title-screen h1 span { display: inline; }
+      #title-screen h1 .l1, #title-screen h1 .l2 { font-size: 1em; margin: 0; }
+      #title-screen .ts-tag { font-size: .95rem; }
+      #title-screen .subtitle { margin-top: 1px; font-size: .78rem; }
+      #title-screen .ngplus { margin-top: 3px; font-size: .7rem; line-height: 1.35; }
+      #title-screen .ts-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 6px; margin-top: 9px; max-width: 360px; }
+      #title-screen .menu-btn.primary { grid-column: 1 / -1; min-height: 44px; padding: 5px 18px; margin-bottom: 3px; font-size: .98rem; border-radius: 12px; }
+      #title-screen .menu-btn small { margin-top: 0; font-size: .7rem; }
+      #title-screen .menu-btn.item { min-height: 36px; padding: 5px 8px 5px 14px; gap: 10px; font-size: .88rem; }
+      #title-screen .menu-row { grid-column: 1 / -1; margin-top: 3px; padding-top: 4px; }
+      #title-screen .menu-btn.small { min-height: 34px; padding: 4px 9px; font-size: .8rem; }
+      #title-screen .menu-btn.small:first-child { margin-left: 4px; }
+      #title-screen .credits { left: max(26px, env(safe-area-inset-left)); bottom: 6px; font-size: .56rem; line-height: 1.4; max-width: 78vw; }
+    }
+    /* Jendela tegak: adegan di atas, menu di bawah */
+    @media (max-aspect-ratio: 4/5) {
+      #title-screen .ts-shade { background-image: linear-gradient(0deg, rgba(var(--night),.96) 0%, rgba(var(--night),.9) 44%, rgba(var(--night),.3) 68%, rgba(var(--night),0) 84%); }
+      #title-screen .ts-col { left: 28px; justify-content: flex-end; padding-bottom: 96px; }
+      #title-screen .credits { left: 28px; right: 28px; }
+      #title-screen h1 { font-size: clamp(3rem, 15vw, 5rem); }
+    }
+
     /* Baris khusus mouse/keyboard vs layar sentuh (kelas html.touch dari src/device.js) */
     html.touch .only-mouse, html:not(.touch) .only-touch { display: none !important; }
-    .particle {
-      position: absolute; border-radius: 50%;
-      background: radial-gradient(circle, #ff79c6 0%, transparent 70%);
-      animation: float linear infinite; pointer-events: none;
-    }
-    @keyframes float {
-      0%   { transform: translateY(110vh) scale(0); opacity: 0; }
-      10%  { opacity: .25; }
-      90%  { opacity: .1; }
-      100% { transform: translateY(-10vh) scale(1.2); opacity: 0; }
-    }
 
     /* ── LAYAR LOADING ── */
     #loading-screen {
-      position: fixed; inset: 0; z-index: 490;
-      display: none; flex-direction: column;
-      align-items: center; justify-content: center;
-      background: #0a0a12;
+      position: fixed; inset: 0; z-index: 490; padding: 24px;
+      display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      background: var(--night-bg); color: var(--cream); transition: opacity .5s ease;
     }
-    #loading-bar-wrap {
-      width: 280px; height: 6px;
-      background: #1a1a2e; border-radius: 99px; overflow: hidden;
-      margin-top: 24px;
-    }
-    #loading-bar {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, #ff79c6, #bd93f9);
-      border-radius: 99px; transition: width .25s;
-    }
-    #loading-tip { margin-top: 18px; font-size: .8rem; color: #44445a; }
-    #loading-pct { margin-top: 10px; font: 600 .82rem ui-monospace, Consolas, monospace; color: #ff9ad5; letter-spacing: 1px; }
+    #loading-screen .seal { width: 92px; height: 92px; font-size: 92px; transform: rotate(-9deg); animation: sealBeat 2.4s ease-in-out infinite; }
+    @keyframes sealBeat { 0%, 100% { transform: rotate(-9deg) scale(1); } 50% { transform: rotate(-9deg) scale(1.05); } }
+    #loading-screen .ld-title { margin-top: 24px; font: 400 1.5rem/1.3 var(--display); }
+    #loading-bar-wrap { width: min(320px, 70vw); height: 5px; margin-top: 20px; border-radius: 99px; overflow: hidden; background: rgba(255,243,230,.16); }
+    #loading-bar { height: 100%; width: 0%; border-radius: 99px; background: var(--cta); transition: width .25s; }
+    #loading-pct { margin-top: 12px; font-size: .86rem; font-weight: 600; font-variant-numeric: tabular-nums; color: #ffb3dd; }
+    #loading-tip { margin-top: 20px; min-height: 3em; max-width: 520px; font-size: .92rem; line-height: 1.5; color: rgba(255,243,230,.8); }
+    @media (max-height: 420px) { #loading-screen .seal { width: 60px; height: 60px; } #loading-screen .ld-title { margin-top: 12px; } #loading-tip { margin-top: 10px; } }
 
-    /* ── CUTSCENE INTRO ── */
+    /* ── CUTSCENE INTRO ──
+       Malam & cahaya ponsel → kilat → terbangun di kelas (adegan 3D) → surat bertanda M */
     #cutscene {
-      position: fixed; inset: 0; z-index: 480;
-      display: none; flex-direction: column;
-      align-items: center; justify-content: center;
-      background: #000; padding: 0 10%;
+      position: fixed; inset: 0; z-index: 480; padding: 0 10%; overflow: hidden;
+      display: none; flex-direction: column; align-items: center; justify-content: center; transition: opacity .8s ease;
     }
+    #cutscene > i { position: absolute; inset: 0; pointer-events: none; }
+    #cutscene .cs-dark { background: #09060f; transition: opacity 1.6s ease; }
+    #cutscene .cs-phone { opacity: 0; transition: opacity 1.6s ease;
+      background: radial-gradient(58% 62% at 50% 112%, rgba(255,140,206,.5) 0%, rgba(140,96,210,.24) 44%, rgba(0,0,0,0) 74%); }
+    #cutscene .cs-flash { opacity: 0; background: radial-gradient(90% 90% at 50% 60%, #fff8f2 0%, #ffd9ec 60%, #e9c9ff 100%); transition: opacity 2.2s ease; }
+    #cutscene .cs-shade { opacity: 0; transition: opacity 1.4s ease; background: linear-gradient(0deg, rgba(var(--night),.9) 0%, rgba(var(--night),.62) 24%, rgba(var(--night),0) 52%); }
+    #cutscene[data-scene="ponsel"] .cs-phone, #cutscene[data-scene="nama"] .cs-phone { opacity: 1; }
+    #cutscene[data-scene="kilat"] .cs-phone { opacity: 1; }
+    #cutscene[data-scene="kilat"] #cutscene-text { color: #6b2450; text-shadow: none; transition: opacity .5s ease, color .9s ease 1.3s, text-shadow .9s ease 1.3s; }
+    #cutscene[data-scene="kilat"] .cs-flash { opacity: .94; transition: opacity 1.5s ease-in 1.1s; }
+    #cutscene.in-class .cs-dark { opacity: 0; transition-duration: .1s; }
+    #cutscene.in-class .cs-shade { opacity: 1; }
     #cutscene-text {
-      font-size: clamp(1rem, 2.5vw, 1.35rem);
-      color: #ddd; line-height: 2; text-align: center;
-      max-width: 680px; opacity: 0; transition: opacity 1s;
+      position: relative; max-width: 760px; text-align: center; opacity: 0; transition: opacity .5s ease;
+      font: 400 clamp(1.15rem, 2.3vw, 1.75rem)/1.65 var(--letter); color: #f8eef2; text-shadow: 0 2px 18px rgba(0,0,0,.55);
     }
+    #cutscene[data-scene="nama"] #cutscene-text { font: 400 clamp(2.4rem, 7vw, 5rem)/1.1 var(--display); color: var(--cream); }
+    #cutscene.in-class #cutscene-text { position: absolute; left: 10%; right: 10%; bottom: clamp(70px, 15vh, 170px); margin: 0 auto; }
     #cutscene-skip {
-      position: absolute; bottom: 40px; right: 50px;
-      font-size: .8rem; color: #44445a; cursor: pointer;
-      transition: color .2s;
+      position: absolute; right: max(28px, env(safe-area-inset-right)); bottom: 26px; padding: 9px 16px; border-radius: 10px; cursor: pointer;
+      font: 600 .84rem/1.2 'Segoe UI', system-ui, sans-serif; color: rgba(255,243,230,.82); background: rgba(var(--night),.45); border: 1px solid rgba(255,243,230,.2);
+      transition: color .16s ease, border-color .16s ease, background .16s ease;
     }
-    #cutscene-skip:hover { color: #ff79c6; }
+    #cutscene-skip:hover { color: #fff; border-color: var(--pink); background: rgba(255,121,198,.16); }
+
+    @media (prefers-reduced-motion: reduce) {
+      #title-screen .ts-in, #loading-screen .seal { animation: none; }
+      .cta, .cta::after, #title-screen .menu-btn { transition: none !important; }
+      #cutscene[data-scene="kilat"] .cs-flash { opacity: 0; }
+    }
 
     /* ── MENU JEDA / KLIK UNTUK MULAI ── */
     #overlay {
@@ -158,8 +272,8 @@
       border: 1px solid rgba(255,255,255,.08); border-radius: 18px;
       box-shadow: 0 24px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05);
     }
-    #overlay .ov-kicker { font-size: .62rem; letter-spacing: 4px; text-transform: uppercase; color: #6c6a86; margin-bottom: 8px; }
-    #overlay h2 { font-size: 1.5rem; font-weight: 300; letter-spacing: 3px; color: #f1eff9; margin-bottom: 8px; }
+    #overlay .ov-kicker { font-size: .62rem; letter-spacing: 4px; text-transform: uppercase; color: #9a97b6; margin-bottom: 8px; }
+    #overlay h2 { font: 400 1.9rem/1.2 var(--display); color: #fff3e6; margin-bottom: 8px; }
     #overlay .ov-sub { font-size: .78rem; color: #a9a7c4; line-height: 1.6; min-height: 1.2em; margin-bottom: 20px; }
     #overlay .ov-buttons { display: flex; flex-direction: column; gap: 8px; }
     #overlay .ov-btn {
@@ -174,7 +288,7 @@
     }
     #overlay .ov-btn.primary:hover { color: #140a18; filter: brightness(1.08); transform: none; }
     #overlay .ov-btn.danger:hover { border-color: #ff5577; color: #ff7a93; background: rgba(255,85,119,.06); }
-    #overlay .ov-keys { margin-top: 18px; font-size: .7rem; color: #6c6a86; letter-spacing: .4px; line-height: 1.7; }
+    #overlay .ov-keys { margin-top: 18px; font-size: .7rem; color: #9a97b6; letter-spacing: .4px; line-height: 1.7; }
     #overlay.start .ov-btn:not(.primary) { display: none; }
     #overlay.start .ov-kicker { display: none; }
     html.touch #overlay .ov-keys { display: none; }
@@ -182,6 +296,18 @@
       #overlay-inner { padding: 16px 20px; max-height: calc(100vh - 16px); overflow-y: auto; }
       #overlay .ov-btn { padding: 8px 14px; }
     }
+
+    /* ── GRAFIS BERMASALAH (WebGL tidak ada / terputus) ── */
+    #gfx-error {
+      position: fixed; inset: 0; z-index: 2000; display: none; align-items: center; justify-content: center; padding: 20px;
+      background: rgba(6,6,14,.86);
+    }
+    #gfx-error.show { display: flex; }
+    #gfx-error .box { max-width: 460px; padding: 28px 30px; border-radius: 18px; text-align: center; background: #16151f; border: 1px solid rgba(255,255,255,.12); }
+    #gfx-error h2 { font-size: 1.2rem; color: #ff9ad5; margin-bottom: 10px; }
+    #gfx-error p { font-size: .92rem; line-height: 1.6; color: #d6d3e6; margin-bottom: 18px; }
+    #gfx-error button { padding: 11px 28px; border-radius: 99px; border: 0; font: 700 .92rem 'Segoe UI', sans-serif; cursor: pointer;
+      background: linear-gradient(135deg, #ff79c6, #bd93f9); color: #140a18; }
 
     /* ── CROSSHAIR ── */
     #crosshair {
@@ -205,10 +331,11 @@
     /* ── KONTROL HINT ── */
     #controls-hint {
       position: fixed; bottom: 18px; left: 20px;
-      font-size: .72rem; color: #6a6a8a;
-      pointer-events: none; letter-spacing: .5px;
-      text-shadow: 0 1px 3px rgba(0,0,0,.8);
+      font-size: .74rem; font-weight: 600; color: #dcdaea;
+      pointer-events: none; letter-spacing: .4px;
+      text-shadow: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.55);
     }
+    @media (max-width: 860px) { #controls-hint { max-width: calc(100vw - 306px); } }
 
     /* ── MODAL KONTROL ── */
     #controls-modal {
@@ -233,28 +360,59 @@
     }
 
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
-    #controls-modal .group td { padding-top: 12px; color: #6c6a86; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; font-family: inherit; }
+    #controls-modal .group td { padding-top: 12px; color: #9a97b6; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; font-family: inherit; }
   </style>
 </head>
 <body>
 
-<!-- Partikel latar judul -->
+<!-- Gambar vektor bersama: segel lilin "M" (logo) & ikon menu -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="seal-g" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#ffb3dd"/><stop offset=".45" stop-color="#f7569f"/><stop offset="1" stop-color="#a51f63"/></radialGradient>
+    <linearGradient id="seal-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f1753"/><stop offset="1" stop-color="#ff9fd2"/></linearGradient>
+  </defs>
+  <symbol id="seal" viewBox="0 0 100 100" overflow="visible">
+    <path fill="url(#seal-g)" d="M50 2c9 0 13 5 21 8s14 4 18 11 2 13 5 21 6 12 3 20-9 10-13 17-5 13-13 16-13 0-21 2-13 5-21 1-9-9-16-14S4 77 2 69s2-13 2-21-3-13 1-20 11-9 17-14S41 2 50 2Z"/>
+    <circle cx="50" cy="50" r="33" fill="#d93a86" fill-opacity=".55" stroke="url(#seal-r)" stroke-width="2.6"/>
+    <path d="M22 27C28 17 40 12 51 12" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3.4" stroke-linecap="round"/>
+    <text x="50" y="66.5" text-anchor="middle" font-family="'Yeseva One',Georgia,serif" font-size="45" fill="#8f1753" fill-opacity=".8">M</text>
+    <text x="50" y="65" text-anchor="middle" font-family="'Yeseva One',Georgia,serif" font-size="45" fill="#fff0f7">M</text>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6v14.8c0 .9 1 1.4 1.7.9l11-7.4a1.1 1.1 0 0 0 0-1.8l-11-7.4A1.1 1.1 0 0 0 7 4.6Z"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M5 3.5h9.5L19 8v12.5H5zM14 3.5V8.5h5M12 11.5v5.5M9.25 14.25h5.5"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.8v13.4c3.5-.3 6.5.2 8.5 1.8 2-1.6 5-2.1 8.5-1.8V4.8C17 4.5 14 5 12 6.5ZM12 6.5V20"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 21v-9M12 16l3.5-3M12 14.5 9 12M7.5 16.5a4.3 4.3 0 0 1-2-7.9A6.6 6.6 0 0 1 18.3 8a4.4 4.4 0 0 1-1.8 8.5M8.5 21h7"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.7 8.7h.01M15.3 8.7h.01M12 12h.01M8.7 15.3h.01M15.3 15.3h.01" stroke-width="2.6"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0ZM7.5 5.5H4.3c0 3 1.2 5 3.7 5.3M16.5 5.5h3.2c0 3-1.2 5-3.7 5.3M12 14v3.5M8.5 20.5h7M9.5 20.5c0-2 1-3 2.5-3s2.5 1 2.5 3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 4.9 4.2l.7 4.3a2.6 2.6 0 0 1-4.6 2L15.5 15h-7l-2 2.5a2.6 2.6 0 0 1-4.6-2l.7-4.3A5 5 0 0 1 7.5 7ZM8 9.7v3M6.5 11.2h3M15.3 12.3h.01M17.3 10.3h.01"/></symbol>
+</svg>
+
+<!-- Layar judul: latar = ruang kelas XI-B sungguhan (src/title-scene.js) -->
 <div id="title-screen">
-  <div id="particles"></div>
-  <h1>Fall in Love</h1>
-  <p class="subtitle" data-en="A romantic adventure game • 2026">Sebuah game petualangan romantis • 2026</p>
-  <button class="menu-btn" id="btn-continue" style="display:none"><span data-en="▶ Continue">▶ Lanjutkan</span><small></small></button>
-  <button class="menu-btn" id="btn-start">▶ Mulai Petualangan</button>
-  <button class="menu-btn secondary mg" id="btn-chapters" style="display:none" data-en="📖 Chapter Select">📖 Pilih Babak</button>
-  <button class="menu-btn secondary mg" id="btn-freeroam" style="display:none" data-en="🌳 Afternoon Stroll">🌳 Jalan-jalan Sore</button>
-  <button class="menu-btn secondary mg" id="btn-minigame" data-en="🎯 Minigame Mode">🎯 Mode Minigame</button>
-  <div class="menu-row">
-    <button class="menu-btn secondary small" id="btn-gallery" data-en="🏆 Gallery">🏆 Galeri</button>
-    <button class="menu-btn secondary small" id="btn-settings" data-en="⚙ Settings">⚙ Pengaturan</button>
-    <button class="menu-btn secondary small" id="btn-controls" data-en="🎮 Controls">🎮 Kontrol</button>
+  <div class="ts-shade"></div>
+  <div class="ts-veil"></div>
+  <div class="ts-col">
+    <header class="ts-in" style="--i:0">
+      <h1><span class="l1">Fall in</span> <span class="l2">Love<svg class="seal" aria-hidden="true"><use href="#seal"/></svg></span></h1>
+      <p class="ts-tag" data-en="Letter from M">Surat dari M</p>
+      <p class="subtitle" data-en="A romantic adventure game • 2026">Sebuah game petualangan romantis • 2026</p>
+      <p class="ngplus" id="ngplus-note" style="display:none"></p>
+    </header>
+    <nav class="ts-menu">
+      <button class="menu-btn cta primary ts-in" style="--i:2;display:none" id="btn-continue"><svg class="ts-ico solid" aria-hidden="true"><use href="#i-play"/></svg><span><span data-en="Continue">Lanjutkan</span><small></small></span></button>
+      <button class="menu-btn cta primary ts-in" style="--i:3" id="btn-start"><svg class="ts-ico solid" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Mulai Petualangan</span></button>
+      <button class="menu-btn item ts-in" style="--i:4;display:none" id="btn-chapters"><svg class="ts-ico" aria-hidden="true"><use href="#i-book"/></svg><span data-en="Chapter Select">Pilih Babak</span></button>
+      <button class="menu-btn item ts-in" style="--i:5;display:none" id="btn-freeroam"><svg class="ts-ico" aria-hidden="true"><use href="#i-tree"/></svg><span data-en="Afternoon Stroll">Jalan-jalan Sore</span></button>
+      <button class="menu-btn item ts-in" style="--i:6" id="btn-minigame"><svg class="ts-ico" aria-hidden="true"><use href="#i-dice"/></svg><span data-en="Minigame Mode">Mode Minigame</span></button>
+      <div class="menu-row ts-in" style="--i:7">
+        <button class="menu-btn small" id="btn-gallery"><svg class="ts-ico" aria-hidden="true"><use href="#i-trophy"/></svg><span data-en="Gallery">Galeri</span></button>
+        <button class="menu-btn small" id="btn-settings"><svg class="ts-ico" aria-hidden="true"><use href="#i-gear"/></svg><span data-en="Settings">Pengaturan</span></button>
+        <button class="menu-btn small" id="btn-controls"><svg class="ts-ico" aria-hidden="true"><use href="#i-pad"/></svg><span data-en="Controls">Kontrol</span></button>
+      </div>
+    </nav>
   </div>
-  <p class="ngplus" id="ngplus-note" style="display:none"></p>
-  <div class="credits" data-en="Made with Three.js + @pixiv/three-vrm &nbsp;·&nbsp; Game Project 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul<br>Characters: VRoid Studio sample avatars (AvatarSample) © pixiv VRoid Project &nbsp;·&nbsp; Footsteps: Kenney (CC0)">
+  <div class="credits ts-in" style="--i:9" data-en="Made with Three.js + @pixiv/three-vrm &nbsp;·&nbsp; Game Project 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul<br>Characters: VRoid Studio sample avatars (AvatarSample) © pixiv VRoid Project &nbsp;·&nbsp; Footsteps: Kenney (CC0)">
     Dibuat dengan Three.js + @pixiv/three-vrm &nbsp;·&nbsp;
     Proyek Game 7701 &nbsp;·&nbsp; Bintang Zahra · Fadhlan Dhiyaul<br>
     Karakter: avatar sampel VRoid Studio (AvatarSample) © pixiv VRoid Project &nbsp;·&nbsp; Langkah kaki: Kenney (CC0)
@@ -263,7 +421,8 @@
 
 <!-- Loading -->
 <div id="loading-screen">
-  <p style="color:#8b92a6;font-size:.9rem;" data-en="Loading the world...">Memuat dunia...</p>
+  <svg class="seal" aria-hidden="true"><use href="#seal"/></svg>
+  <p class="ld-title" data-en="Loading the world...">Memuat dunia...</p>
   <div id="loading-bar-wrap"><div id="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div></div>
   <p id="loading-pct">0%</p>
   <p id="loading-tip"></p>
@@ -271,8 +430,9 @@
 
 <!-- Cutscene intro -->
 <div id="cutscene">
-  <div id="cutscene-text"></div>
-  <div id="cutscene-skip"></div>
+  <i class="cs-dark"></i><i class="cs-phone"></i><i class="cs-shade"></i><i class="cs-flash"></i>
+  <div id="cutscene-text" aria-live="polite"></div>
+  <button type="button" id="cutscene-skip"></button>
 </div>
 
 <!-- Canvas game -->
@@ -295,9 +455,12 @@
       <button class="ov-btn" data-ov="controls" data-en="🎮 Controls">🎮 Kontrol</button>
       <button class="ov-btn danger" data-ov="title" data-en="⏏ Back to Title">⏏ Kembali ke Judul</button>
     </div>
-    <p class="ov-keys" data-en="WASD walk · hold Shift to run · E interact · V camera · L log · J diary · P photo · ESC pause">WASD jalan · tahan Shift lari · E interaksi · V kamera · L riwayat · J buku harian · P foto · ESC jeda</p>
+    <p class="ov-keys" data-en="WASD walk · hold Shift to run · E interact · V camera · L log · J diary · M map · H phone · P photo · ESC pause">WASD jalan · tahan Shift lari · E interaksi · V kamera · L riwayat · J buku harian · M denah · H HP · P foto · ESC jeda</p>
   </div>
 </div>
+
+<!-- Pesan bila grafis 3D tidak tersedia atau terputus -->
+<div id="gfx-error" role="alert"><div class="box"><h2></h2><p></p><button type="button"></button></div></div>
 
 <!-- Crosshair -->
 <div id="crosshair"></div>
@@ -357,22 +520,6 @@ if (window.__LANG === 'en') {
   document.title = 'Fall in Love — Letter from M';
 }
 
-// ── Partikel latar ──
-const pContainer = document.getElementById('particles');
-for (let i = 0; i < 18; i++) {
-  const p = document.createElement('div');
-  p.className = 'particle';
-  const size = 4 + Math.random() * 8;
-  p.style.cssText = `
-    width:${size}px; height:${size}px;
-    left:${Math.random()*100}%;
-    animation-duration:${8+Math.random()*14}s;
-    animation-delay:${Math.random()*10}s;
-    opacity:.15;
-  `;
-  pContainer.appendChild(p);
-}
-
 // ── Tombol kontrol ──
 const controlsModal = document.getElementById('controls-modal');
 document.getElementById('btn-controls').addEventListener('click', () => controlsModal.classList.add('show'));
@@ -398,8 +545,7 @@ function beginGame(isContinue) {
   const loadingScreen = document.getElementById('loading-screen');
   const cutscene      = document.getElementById('cutscene');
 
-  titleScreen.style.opacity = '0';
-  titleScreen.style.transition = 'opacity .6s';
+  titleScreen.classList.add('leaving'); // latar penutupnya sama dengan layar loading: tidak ada potongan
   setTimeout(() => {
     titleScreen.style.display = 'none';
     loadingScreen.style.display = 'flex';
@@ -451,7 +597,9 @@ function beginGame(isContinue) {
         pct = 100; bar.style.width = '100%'; pctEl.textContent = '100%';
         clearInterval(interval); clearInterval(tipInterval);
         setTimeout(() => {
-          loadingScreen.style.display = 'none';
+          loadingScreen.style.opacity = '0';
+          loadingScreen.style.pointerEvents = 'none'; // selagi memudar, klik "lewati" di bawahnya harus sampai
+          setTimeout(() => { loadingScreen.style.display = 'none'; }, 500);
           // Setelah cutscene, src/main.js menampilkan layar intro "Surat dari M"
           const done = () => {
             window.__cutsceneDone = true;
@@ -470,15 +618,17 @@ function playCutscene(onDone) {
   const el     = document.getElementById('cutscene');
   const textEl = document.getElementById('cutscene-text');
   const skipEl = document.getElementById('cutscene-skip');
+  const shot   = (name, sec) => { if (window.__openingShot) window.__openingShot(name, sec); }; // src/title-scene.js
   el.style.display = 'flex';
+  shot('kelas', 0); // disiapkan selagi layar masih gelap
 
   skipEl.textContent = document.documentElement.classList.contains('touch')
-    ? T('[ Ketuk di sini untuk lewati ]', '[ Tap here to skip ]')
-    : T('[ Tekan spasi untuk lewati ]', '[ Press space to skip ]');
+    ? T('Ketuk di sini untuk lewati', 'Tap here to skip')
+    : T('Tekan spasi untuk lewati', 'Press space to skip');
   const lines = window.__LANG === 'en' ? [
     'On an ordinary night...',
     'You turn on your phone and open your favorite game —',
-    '❝ Fall in Love ❞',
+    'Fall in Love',
     'A simple dating sim you play every night.',
     'But tonight feels different...',
     'The screen flares bright, and then...',
@@ -488,7 +638,7 @@ function playCutscene(onDone) {
   ] : [
     'Di sebuah malam yang biasa...',
     'Kamu menyalakan ponsel dan membuka game favoritmu —',
-    '❝ Fall in Love ❞',
+    'Fall in Love',
     'Sebuah game dating-sim sederhana yang kamu mainkan tiap malam.',
     'Tapi malam ini terasa berbeda...',
     'Layar menyala terang, lalu...',
@@ -497,14 +647,25 @@ function playCutscene(onDone) {
     'Di luarnya hanya tertulis satu huruf: M.',
   ];
 
+  // Suasana tiap baris: malam → cahaya ponsel → nama game → kilat → kelas (3D) → surat (3D)
+  const scenes = ['malam', 'ponsel', 'nama', 'ponsel', 'ponsel', 'kilat', 'kelas', 'surat', 'surat'];
+
   let i = 0;
   let done = false;
+
+  function setScene(name) {
+    if (name === el.dataset.scene) return;
+    if (name === 'kelas') { el.classList.add('in-class'); document.body.classList.add('cine-bars'); }
+    if (name === 'surat') shot('surat', 3.2); // kamera meluncur dari bangku belakang ke meja Cuking
+    el.dataset.scene = name;
+  }
 
   function showLine() {
     if (done) return;
     if (i >= lines.length) { finish(); return; }
     textEl.style.opacity = '0';
     setTimeout(() => {
+      setScene(scenes[i]);
       textEl.textContent = lines[i++];
       textEl.style.opacity = '1';
       setTimeout(showLine, 2600);
@@ -515,13 +676,14 @@ function playCutscene(onDone) {
     if (done) return;
     done = true;
     document.removeEventListener('keydown', skipKey);
+    shot('surat', el.classList.contains('in-class') ? 1.6 : 0); // dilewati di tengah: tetap berakhir di surat
+    document.body.classList.remove('cine-bars');
     el.style.opacity = '0';
-    el.style.transition = 'opacity .8s';
     setTimeout(() => { el.style.display = 'none'; onDone(); }, 800);
   }
 
   function skipKey(e) {
-    if (e.code === 'Space') { e.preventDefault(); finish(); }
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); finish(); }
   }
   skipEl.addEventListener('click', finish);
   document.addEventListener('keydown', skipKey);
@@ -530,6 +692,28 @@ function playCutscene(onDone) {
 }
 </script>
 
+<script>
+// ── Grafis 3D: beri tahu pemain, jangan biarkan layar loading/kanvas hitam tanpa penjelasan ──
+window.__gfxError = function (kind) { // 'none' = WebGL 2 tidak ada · 'lost' = konteks terputus · null = tutup
+  const el = document.getElementById('gfx-error');
+  el.classList.toggle('show', !!kind);
+  if (!kind) return;
+  el.querySelector('h2').textContent = kind === 'none' ? T('Grafis 3D tidak tersedia', '3D graphics unavailable') : T('Grafis terputus', 'Graphics connection lost');
+  el.querySelector('p').textContent = kind === 'none'
+    ? T('Game ini membutuhkan WebGL 2. Aktifkan akselerasi perangkat keras di pengaturan browser, atau coba Chrome, Edge, atau Firefox versi terbaru.',
+        'This game needs WebGL 2. Turn on hardware acceleration in your browser settings, or try an up-to-date Chrome, Edge or Firefox.')
+    : T('Kartu grafis berhenti merespons. Game mencoba memulihkannya. Bila layar ini tidak hilang, muat ulang halaman — progres tersimpan di awal babak.',
+        'The graphics card stopped responding. The game is trying to recover. If this message stays, reload the page — progress is saved at the start of each chapter.');
+  const btn = el.querySelector('button');
+  btn.textContent = kind === 'none' ? T('Coba lagi', 'Try again') : T('Muat ulang', 'Reload');
+  btn.onclick = () => location.reload();
+};
+try {
+  const probe = document.createElement('canvas').getContext('webgl2');
+  if (!probe) window.__gfxError('none');
+  else { const x = probe.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+} catch (e) { window.__gfxError('none'); }
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

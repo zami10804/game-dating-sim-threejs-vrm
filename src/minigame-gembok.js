@@ -15,6 +15,7 @@ import { openBacklog } from './dialog.js';
 import { L } from './i18n.js';
 import {
   awardMinigame, byDifficulty, diffBadge, mikaBox, showOutcome, setMgHook, clearMgHook,
+  addQuitButton,
 } from './minigame-kit.js';
 import { setMikaExpression } from './npc.js';
 
@@ -86,12 +87,18 @@ export function startGembokMinigame(controls, switchState, opts = {}) {
       </div>`).join('')}</div>
     <button id="gem-check" class="mg-btn primary" data-gp>${L('Coba Buka', 'Try to Open')}</button>
     <div id="gem-msg"></div>
-    <div style="font-size:.9rem;color:#6272a4;font-weight:600">${L('Sisa percobaan', 'Attempts left')}: <span id="gem-att" style="color:#ffb86c;font-family:monospace;font-size:1.1rem">${attempts}</span></div>
+    <div style="font-size:.9rem;color:#a9a6c4;font-weight:600">${L('Sisa percobaan', 'Attempts left')}: <span id="gem-att" style="color:#ffb86c;font-family:monospace;font-size:1.1rem">${attempts}</span></div>
     <div id="gem-hist"></div>
     ${practice ? '' : `<button id="gem-log" class="mg-btn" data-gp title="${L('Baca ulang semua dialog (L)', 'Re-read every conversation (L)')}">☰ ${L('Lupa petunjuknya? Buka Riwayat Dialog', 'Forgot the clue? Open the Dialogue Log')} <kbd class="only-mouse" style="font-family:monospace;font-size:.75rem;padding:1px 6px;border-radius:4px;background:#22223b;border:1px solid #44475a;color:#ff79c6">L</kbd></button>`}`;
   const mika = mikaBox();
   if (!practice) ui.appendChild(mika.el);
   document.body.appendChild(ui);
+  const offQuit = practice ? addQuitButton(ui, () => { close(); if (opts.onQuit) opts.onQuit(); }) : null;
+  function close() {
+    if (offQuit) offQuit();
+    if (ui.parentNode) ui.parentNode.removeChild(ui);
+    clearMgHook();
+  }
   const say = (t, e) => { mika.say(t, e); if (!practice) setMikaExpression(e === 'mikir' ? 'netral' : e); };
 
   const histEl = ui.querySelector('#gem-hist'), msgEl = ui.querySelector('#gem-msg'), attEl = ui.querySelector('#gem-att');
@@ -149,6 +156,7 @@ export function startGembokMinigame(controls, switchState, opts = {}) {
   ui.querySelector('#gem-check').addEventListener('click', check);
 
   function finish(won, used) {
+    if (!ui.isConnected) return; // sudah keluar sebelum jeda hasil habis
     showOutcome({
       won, practice, helped,
       title: won ? L('Gembok terbuka!', 'The padlock opens!') : L('Gemboknya masih terkunci', 'The padlock is still locked'),
@@ -179,8 +187,7 @@ export function startGembokMinigame(controls, switchState, opts = {}) {
     registerHook();
   }
   function exit(won, used) {
-    if (ui.parentNode) ui.parentNode.removeChild(ui);
-    clearMgHook();
+    close();
     gameState.gembokWon = won;
     awardMinigame('gembok', won, { practice, helped });
     if (opts.onResult) opts.onResult({ won, score: won ? used : undefined, helped });

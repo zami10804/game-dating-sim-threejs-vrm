@@ -16,6 +16,7 @@ import { camera } from './scene.js';
 import { playerGroup, controls, isPointerLocked, maybeResumeLock } from './player.js';
 import { sfxPaper } from './audio.js';
 import { L } from './i18n.js';
+import { keyText } from './device.js';
 import { currentObjective } from './flow.js';
 import { getSettings } from './save.js';
 
@@ -73,7 +74,7 @@ el.innerHTML = `<div class="dn-box">
       <div><span>🔎</span>${L('Petunjuk gembok yang ditemukan', 'Padlock clues found')}</div>
     </div>
     <div class="dn-note"></div>
-    <button class="dn-close" data-gp>${L('Tutup [M]', 'Close [M]')}</button>
+    <button class="dn-close" data-gp>${keyText(L('Tutup [M]', 'Close [M]'))}</button>
   </div></div>`;
 document.body.appendChild(el);
 const cv = el.querySelector('canvas'), c = cv.getContext('2d');

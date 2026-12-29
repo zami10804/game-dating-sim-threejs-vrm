@@ -24,21 +24,21 @@ import {
   CX, SOS_Z, EXIT_Z, END_Z, BACK_WALL_Z, NOTE_POS, MIKA_BENCH, MIKA_BENCH_SEAT, PLAYER_BENCH_SEAT,
   GARDEN_BOUNDS, GARDEN_SPAWN, GARDEN_SUN_POS, P_BACK_DOOR, P_SOS, P_EXIT, SECRET_ITEM_POS, OUTSIDE_LIGHT_Z,
   noteGroup, secretItem, secretDoor, corridorDoors, memoryItems, doors, canteenDoor, sideRoomToWorld, sideRoomTransform,
-  openBackDoor, openEndDoor, hideExitProp, openCorridorDoor, takeSecretItem, takeMemory,
+  openBackDoor, openEndDoor, hideExitProp, openCorridorDoor, takeSecretItem, takeMemory, corridorDoorHandle, backDoorHandle, BACK_DOOR_SWING,
   applyGardenAtmosphere, zoneAt, setGardenRain, getRoomActivity, openSchoolForWalk, setOutdoorSun, updateRoomCulling,
 } from './world.js';
 import { SITE, isOutdoor, zoneAt as yardZoneAt, YARD_NAMES } from './floorplan.js';
 import { CLASS_LAYOUT, classChair } from './environment.js';
 import {
   playerGroup, player, controls, requestLock, maybeResumeLock, isPointerLocked, canPlayerAct,
-  resetMoveState, teleport, dist2D, isMoving, isRunning, EYE_HEIGHT, SEATED_EYE_HEIGHT, setFovOverride,
+  resetMoveState, teleport, dist2D, isMoving, isRunning, EYE_HEIGHT, SEATED_EYE_HEIGHT, setFovOverride, stepBackFromDoor,
 } from './player.js';
 import {
   showPrompt, hidePrompt, updateHUD, showAffectionGain, setHint, showToast, showEndingScreen,
   fadeTransition, showChapterCard, setObjectiveMarker, clearObjectiveMarker,
   setMemoryCount, setClockDisplay, showClock,
 } from './ui.js';
-import { startDialog, logChapter, setDialogHooks, getBacklog, setBacklog } from './dialog.js';
+import { startDialog, logChapter, setDialogHooks, getBacklog, setBacklog, dialogTop } from './dialog.js';
 import * as story from './story.js';
 import { sfxDoor, sfxCollect, sfxItemNear, sfxPaper, sfxBell, setBGMTheme, setAmbience, setMikaLayer, setRainSound, setStepSurface, speakText, sfxMeow, sfxPurr } from './audio.js';
 import { groundAt } from './exterior.js';
@@ -53,6 +53,7 @@ import {
 } from './npc.js';
 import { checkCollision } from './collision.js';
 import { setViewmodelReach, handAction } from './hands.js';
+import { CLASP } from './handhold.js';
 import { cukingSit, cukingStand, setCukingHoldHand } from './cuking.js';
 import { isDialogActive } from './dialog.js';
 import { startEngklekMinigame } from './minigame-engklek.js';
@@ -85,7 +86,7 @@ import { openLetterReply } from './letter-reply.js';
 import { logEvent } from './playlog.js';
 import { updateAnnouncements } from './announce.js';
 import { updatePhone, findFavorInteraction, performFavor, syncPhone } from './phone.js';
-import { findOyenInteraction, giveFish, resetCatMission, isOyenFollowing } from './kucing.js';
+import { findOyenInteraction, giveFish, resetCatMission, isOyenFollowing, CAT_SPOTS } from './kucing.js';
 import { updateStudents, studentCircles, findStudent, greetLine } from './students.js';
 import { TOUCH } from './device.js';
 import { setMikaWeatherOutfit } from './uniform.js';
@@ -176,6 +177,7 @@ export function runDialog(script, onComplete, opts = {}) {
     endChoiceCine();
     session.cinematicLookTarget = null;
     session.cinematicSpeed = 3;
+    endHandsShot();
     setMikaTalking(false);
     if (onComplete) onComplete();
     maybeResumeLock();
@@ -191,19 +193,52 @@ function addAffection(ap) {
 }
 
 // Titik pandang kamera untuk baris dengan field `look`
-const LOOK_HANDS = new THREE.Vector3(
-  (MIKA_BENCH_SEAT.x + PLAYER_BENCH_SEAT.x) / 2, 0.5, MIKA_BENCH.z - 0.2);
+// Genggaman tangan: kamera mencondong dari mata Cuking ke atas genggaman lalu kembali
+// (dari matanya sendiri, bahu & lengannya tepat menutupi tangan). `fp` = tetap tanpa kepala.
+const HANDS_FOV = 33;
+const _handsAim = new THREE.Vector3();
+const HANDS_SHOT = {
+  pos: CLASP.clone().add(new THREE.Vector3(0.08, 0.34, -0.27)), target: _handsAim,
+  speed: 0.95, lookSpeed: 5, safe: true, fp: true,
+};
+let _aimHands = false;
+
+function endHandsShot() {
+  if (!_aimHands) return;
+  _aimHands = false;
+  if (session.cinematicShot === HANDS_SHOT) session.cinematicShot = null;
+  setFovOverride(null);
+}
+
+/** Bidik sedikit di bawah genggaman, sehingga tangan tampil di tengah area di ATAS kotak dialog. */
+function aimAtHands() {
+  const ndc = THREE.MathUtils.clamp(1 - dialogTop(), 0.1, 0.6); // titik tengah 0…tepi kotak dalam koordinat layar (-1…1)
+  const drop = Math.atan(ndc * Math.tan(THREE.MathUtils.degToRad(HANDS_FOV / 2)));
+  _handsAim.subVectors(CLASP, camera.position);
+  _handsAim.x += 0.03; // pusat genggaman = tengah kedua tangan, bukan titik sentuhnya
+  const flat = Math.hypot(_handsAim.x, _handsAim.z) || 1e-6;
+  const pitch = Math.max(-1.45, Math.atan2(_handsAim.y, flat) - drop);
+  const len = _handsAim.length();
+  _handsAim.set(_handsAim.x / flat * Math.cos(pitch), Math.sin(pitch), _handsAim.z / flat * Math.cos(pitch))
+    .multiplyScalar(len).add(camera.position);
+}
 
 function applyLook(look) {
+  if (look !== 'hands') endHandsShot();
   if (look === 'mika') {
     session.cinematicSpeed = 2.2;
     session.cinematicLookTarget = getMikaHeadPosition() || session.cinematicLookTarget;
   } else if (look === 'hands') {
-    session.cinematicSpeed = 2;
-    session.cinematicLookTarget = LOOK_HANDS;
+    _aimHands = true;
+    aimAtHands();
+    setFovOverride(HANDS_FOV);
+    session.cinematicShot = HANDS_SHOT;
+  } else if (look === 'oyen') {
+    session.cinematicSpeed = 1.6;
+    session.cinematicLookTarget = new THREE.Vector3(CAT_SPOTS.taman.x, 0.32, CAT_SPOTS.taman.z); // sedikit di atasnya: Oyen tampil di atas kotak dialog
   } else if (look === 'sun') {
-    // Tangan tetap bergandengan di bawah bingkai layar — lengan pemain tidak
-    // melintang di depan matahari saat kamera menoleh
+    // Tubuh keduanya tetap bergandengan di bawah bingkai layar; hanya tangan
+    // sederhana di kamera (tanpa model Cuking) yang turun agar tidak menutupi matahari
     setViewmodelReach(false);
     session.cinematicSpeed = 0.7; // menoleh pelan ke matahari senja
     session.cinematicLookTarget = GARDEN_SUN_POS;
@@ -223,10 +258,24 @@ function applyAnim(anim) {
   else if (anim === 'holdHandOff') { setMikaHoldHand(false); setViewmodelReach(false); setCukingHoldHand(false); }
 }
 
-/** Tangan meraih benda, lalu memegang kertasnya selama dialog dibaca. */
-function reachAndRead(paper) {
-  handAction('reach');
-  setTimeout(() => { if (isDialogActive()) handAction('paper', { paper }); }, 430);
+/**
+ * Tangan meraih benda di `at`, lalu memegangnya selama dialog dibaca. `take` menghilangkan
+ * benda dari mejanya tepat saat tangan mengambilnya (bukan sebelum tangan sampai).
+ * @param {'paper'|'item'} hold cara memegang  @param {object} opts opsi handAction-nya
+ */
+function reachAndHold(at, take, hold, opts) {
+  handAction('reach', { at });
+  setTimeout(() => {
+    take();
+    if (isDialogActive()) handAction(hold, opts);
+  }, 430);
+}
+/** Tangan memegang gagang dulu, baru pintunya berayun (dan berbunyi); terlalu rapat → mundur selangkah. */
+const HANDLE_WAIT = 0.28;
+function reachForHandle(at, swing) {
+  handAction('reach', { at });
+  stepBackFromDoor(swing);
+  setTimeout(sfxDoor, HANDLE_WAIT * 1000);
 }
 
 // ── Sorotan kamera ending: tubuh Cuking & Mika terlihat berdua ─────
@@ -432,6 +481,8 @@ export function switchState(next, opts = {}) {
   session.pendingTransition = false;
   clearObjectiveMarker();
   setPromptLabel(null);
+  // Kertas / kenangan yang masih dipegang tidak terbawa ke babak lain (mis. Pilih Babak di tengah dialog)
+  for (const k of ['paperOff', 'itemOff', 'petOff']) handAction(k);
   console.debug('[State →]', next, '| AP:', gameState.affectionPoints, '| dingin:', gameState.coldChoices);
 
   switch (next) {
@@ -1121,10 +1172,9 @@ function performInteraction(it) {
   switch (it.id) {
     case 'note':
       gameState.noteRead = true;
-      noteGroup.visible = false; // catatan diambil & disimpan
       sfxCollect();
       clearObjectiveMarker();
-      reachAndRead('note');
+      reachAndHold(NOTE_POS, () => { noteGroup.visible = false; }, 'paper', { paper: 'note' });
       runDialog(story.noteScript, () => {
         handAction('paperOff');
         setHint(L('Temui Mika di bangkunya — dua baris di depan mejamu', 'Find Mika at her seat — two rows in front of your desk'));
@@ -1149,16 +1199,14 @@ function performInteraction(it) {
       break;
 
     case 'backDoor':
-      handAction('reach'); // meraih gagang pintu
-      openBackDoor();
-      sfxDoor();
+      reachForHandle(backDoorHandle(), BACK_DOOR_SWING);
+      openBackDoor(false, HANDLE_WAIT);
       break;
 
     case 'corridorDoor': {
       const d = it.door;
-      handAction('reach');
-      openCorridorDoor(d, { secretCollected: gameState.secretItemCollected, memoriesCollected: gameState.memories });
-      sfxDoor();
+      reachForHandle(corridorDoorHandle(d, playerGroup.position), d.swing);
+      openCorridorDoor(d, { wait: HANDLE_WAIT, secretCollected: gameState.secretItemCollected, memoriesCollected: gameState.memories });
       spendTime(d.isCanteen ? 5 : 2);
       if (d.isCanteen) {
         setTimeout(() => showToast(L('🍞 Kantin sekolah — sepi, tapi aroma gorengan masih tercium.', '🍞 The school canteen — empty, but it still smells of fried snacks.'), 4200), 500);
@@ -1174,9 +1222,8 @@ function performInteraction(it) {
       gameState.secretItemCollected = true;
       gameState.secretItemFound     = true;
       sfxCollect();
-      takeSecretItem();
       unlock('surat');
-      reachAndRead('letter');
+      reachAndHold(SECRET_ITEM_POS, takeSecretItem, 'paper', { paper: 'letter' });
       runDialog(story.secretLetterScript, () => {
         handAction('paperOff');
         showToast(L('📜 Surat bersegel disimpan. Mungkin berguna nanti...', '📜 You keep the sealed letter. It might matter later...'), 3500);
@@ -1185,14 +1232,14 @@ function performInteraction(it) {
 
     case 'memory': {
       const m = it.item;
-      handAction('reach');
-      takeMemory(m);
+      reachAndHold(m.pos, () => takeMemory(m), 'item', { item: m.item });
       if (!gameState.memories.includes(m.id)) gameState.memories.push(m.id);
       sfxCollect();
       const n = gameState.memories.length, total = story.MEMORY_IDS.length;
       setMemoryCount(n, total);
       if (n >= total) unlock('kenangan');
       runDialog(story.memoryScript(m.id), () => {
+        handAction('itemOff');
         showToast(n >= total
           ? L(`✦ Kenangan ${n}/${total} — semuanya sudah kamu temukan!`, `✦ Memory ${n}/${total} — you found them all!`)
           : L(`✦ Kenangan ${n}/${total} — Mika pasti senang melihatnya`, `✦ Memory ${n}/${total} — Mika will be happy to see it`), 3800);
@@ -1256,6 +1303,7 @@ function performInteraction(it) {
           { who: 'cuking', text: L('(Oyen biasanya tidur di lorong, dekat pintu kantin.)', '(Oyen usually naps in the hallway, near the canteen door.)') },
         ], () => { gameState.oyenFish = true; });
       } else if (giveFish()) {
+        handAction('reach', { at: new THREE.Vector3(CAT_SPOTS.lorong.x, 0.15, CAT_SPOTS.lorong.z) });
         sfxMeow();
         setTimeout(() => sfxPurr(2.4), 500);
       }
@@ -1407,6 +1455,7 @@ function updateAmbientLayers(delta) {
 
 export function updateFlow(delta) {
   const acting = canPlayerAct();
+  if (_aimHands) aimAtHands();
   updateAmbientLayers(delta);
 
   // ── Statistik: waktu bermain & pemakaian panduan ─────────────
@@ -1555,10 +1604,12 @@ function beginFreeRoam() {
   logChapter(L('🌳 Jalan-jalan Sore', '🌳 Afternoon Stroll'));
   logEvent('babak', { babak: 'JJ', jam: FREE_CLOCK, ap: 0 });
   updateHUD();
-  setHint(L('Jelajahi halaman sekolah — pintu ujung lorong terbuka ke halaman belakang. [M] denah',
-    'Explore the school grounds — the door at the end of the hallway opens onto the back yard. [M] map'));
+  setHint(L('Jelajahi halaman sekolah — pintu ujung lorong terbuka ke halaman belakang.',
+    'Explore the school grounds — the door at the end of the hallway opens onto the back yard.') + (TOUCH ? '' : L(' [M] denah', ' [M] map')));
   setTimeout(() => showToast(session.walkWithMika
-    ? L('💗 Sore ini Mika menemanimu jalan-jalan. Tekan [P] untuk memotret kalian berdua.', '💗 Mika is walking with you this afternoon. Press [P] to take photos together.')
+    ? L('💗 Sore ini Mika menemanimu jalan-jalan. ', '💗 Mika is walking with you this afternoon. ') + (TOUCH
+      ? L('Buka 📷 Mode Foto di menu jeda untuk memotret kalian berdua.', 'Open 📷 Photo Mode in the pause menu to take photos together.')
+      : L('Tekan [P] untuk memotret kalian berdua.', 'Press [P] to take photos together.'))
     : L('🌳 Sekolah sudah sepi. Tidak ada yang menunggumu sore ini — jalan-jalan saja.',
       "🌳 The school is empty now. Nobody is waiting for you this afternoon — just take a walk."), 4800), 600);
 }

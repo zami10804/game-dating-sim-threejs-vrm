@@ -167,26 +167,12 @@ export const OVERLAYS = {
       set(p, 'rightHand', 0, 0, 0.12 * Math.sin(t * 9 + 0.7));
     },
   },
-  /** Mika: menggenggam tangan pemain yang duduk di sisi KANANNYA (Best End). */
-  holdHand: {
-    duration: Infinity,
-    bones: ['rightUpperArm', 'rightLowerArm', 'rightHand'],
-    fn(p, t) {
-      set(p, 'rightUpperArm', 0.18, 0, -1.02);
-      set(p, 'rightLowerArm', 0, 0.28, 0);
-      set(p, 'rightHand', 0, 0, -0.25 + 0.02 * Math.sin(t * 1.3));
-    },
-  },
-  /** Cuking: menggenggam tangan Mika yang duduk di sisi KIRINYA (cermin holdHand). */
-  holdHandL: {
-    duration: Infinity,
-    bones: ['leftUpperArm', 'leftLowerArm', 'leftHand'],
-    fn(p, t) {
-      set(p, 'leftUpperArm', 0.18, 0, 1.02);
-      set(p, 'leftLowerArm', 0, -0.28, 0);
-      set(p, 'leftHand', 0, 0, 0.25 - 0.02 * Math.sin(t * 1.3 + 0.4));
-    },
-  },
+  // Bergandengan di bangku taman (Best End): hanya bobot & waktunya di sini. Lengan
+  // dan jarinya dihitung handhold.js dari titik temu kedua tangan (overlayWeight).
+  /** Mika: menggenggam tangan pemain yang duduk di sisi KANANNYA. */
+  holdHand:  { duration: Infinity, fadeIn: 1.3, fadeOut: 0.6, bones: [], fn() {} },
+  /** Cuking: menyambut tangan Mika yang duduk di sisi KIRINYA. */
+  holdHandL: { duration: Infinity, fadeIn: 0.9, fadeOut: 0.6, bones: [], fn() {} },
   /** Cuking (kamera orang ketiga): menjulurkan tangan kanan — membuka pintu / mengambil barang. */
   reachR: {
     duration: 1.1,
@@ -291,6 +277,7 @@ export class Animator {
     this.pose = makePose();
     this.ovPose = makePose();
     this.overlay = null; // { name, t, out, outT }
+    this.overlayWeight = 0; // bobot lapisan pada frame terakhir (0…1)
   }
 
   /** Ganti klip dasar dengan crossfade (fade = 0 → langsung). */
@@ -337,6 +324,7 @@ export class Animator {
       if (fin || (o.out && o.outT >= fo)) this.overlay = null;
       else { def.fn(this.ovPose, o.t); ov = def; }
     }
+    this.overlayWeight = ov ? ow : 0;
 
     for (const n in this.nodes) {
       const a = this.pose.b[n];

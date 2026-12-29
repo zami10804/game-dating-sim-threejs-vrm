@@ -64,6 +64,9 @@ css.textContent = `
   .mg-btn.primary { background: linear-gradient(135deg, #ff79c6, #bd93f9); color: #170b1b; border: 0; box-shadow: 0 6px 18px rgba(255,121,198,.25); }
   .mg-btn.primary:hover { color: #170b1b; transform: translateY(-1px); filter: brightness(1.06); }
   .mg-btn:disabled { opacity: .4; cursor: default; transform: none; }
+  .mg-quit { position: fixed; top: 16px; right: 20px; z-index: 1; padding: 8px 16px; font-size: .82rem; background: rgba(12,11,22,.7); }
+  .mg-quit kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; font: 600 .68rem ui-monospace, Consolas, monospace; background: rgba(255,255,255,.12); color: #cfcce2; }
+  html.touch .mg-quit kbd { display: none; }
   .mg-panel {
     position: fixed; inset: 0; z-index: 260; display: flex; align-items: center; justify-content: center;
     background: rgba(5,5,12,.55); animation: mgIn .25s ease;
@@ -158,6 +161,31 @@ export function showOutcome(o) {
   });
   setMgHook({ outcome: o.won ? 'won' : 'lost', choose(k) { const b = panel.querySelector(`[data-o="${k}"]`); if (b) b.click(); return !!b; } }, true);
   return panel;
+}
+
+/**
+ * Mode Minigame (latihan): tombol "✕ Keluar" + ESC / tombol B gamepad, di posisi yang sama
+ * di semua minigame. Saat panel hasil tampil, ESC = tombol Keluar/Selesai di panel itu.
+ * Di dalam cerita tidak dipasang — di sana jalan keluarnya "Lewati" setelah mencoba.
+ * @returns {() => void} pelepas (panggil di cleanup minigame)
+ */
+export function addQuitButton(ui, onQuit) {
+  const b = document.createElement('button');
+  b.className = 'mg-btn mg-quit';
+  b.dataset.gp = '';
+  b.innerHTML = `✕ ${L('Keluar', 'Quit')}<kbd>ESC</kbd>`;
+  const off = () => document.removeEventListener('keydown', onKey, true);
+  const quit = () => { off(); onQuit(); };
+  function onKey(e) {
+    if (e.code !== 'Escape' || !ui.isConnected) return;
+    e.preventDefault(); e.stopImmediatePropagation(); // jangan sampai ikut menutup menu yang baru dibuka lagi
+    const done = document.querySelector('.mg-panel [data-o="continue"]');
+    if (done) done.click(); else quit();
+  }
+  b.addEventListener('click', quit);
+  document.addEventListener('keydown', onKey, true);
+  ui.appendChild(b);
+  return off;
 }
 
 // ── Hook tes (hanya dev) ────────────────────────────────────────────────

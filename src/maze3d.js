@@ -5,7 +5,7 @@
 // (9 × 10 sel @ 2,4 m, x ±10,8, z 60–84) menuju gerbang taman (z = 86).
 //
 //  • Peta dibuat DFS dengan seed (berbeda tiap New Game+), selalu bisa diselesaikan.
-//  • Batas waktu per tingkat kesulitan: Cerita 240 dtk · Normal 150 · Tantangan 90.
+//  • Batas waktu per tingkat kesulitan: Cerita 300 dtk · Normal 180 · Tantangan 110.
 //  • Bantuan: jejak kelopak merah muda di jalur yang benar (Cerita: sejak awal;
 //    Normal/Tantangan: setelah waktu habis → "Minta bantuan Mika").
 //  • Suara Mika memanggil dari taman berkala: "ke kanan!", "lurus terus!".
@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { scene, camera } from './scene.js';
 import { FIELD } from './locations.js';
 import { addWorldObstacle } from './collision.js';
-import { canvasTexture, rng } from './textures.js';
+import { canvasTexture, rng, grassTexture, pavingTexture } from './textures.js';
 import { seededRandom } from './minigame-kit.js';
 import { gameState } from './state.js';
 import { playerGroup } from './player.js';
@@ -151,9 +151,10 @@ hedgeMat.onBeforeCompile = (shader) => {
       vec3 hn = abs(vHedgeN);
       vec2 huv = (hn.x > hn.y && hn.x > hn.z) ? vHedgeW.zy : ((hn.z > hn.y) ? vHedgeW.xy : vHedgeW.xz);
       vec4 sampledDiffuseColor = texture2D(map, huv * 0.62);
-      diffuseColor *= sampledDiffuseColor;`);
+      diffuseColor *= sampledDiffuseColor;
+      diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.0, 0.7, vHedgeW.y)); // teduh di kaki pagar`);
 };
-hedgeMat.customProgramCacheKey = () => 'hedge-worlduv-v1';
+hedgeMat.customProgramCacheKey = () => 'hedge-worlduv-v2';
 const MAX_WALLS = 2 * COLS * ROWS + COLS + ROWS + 8;
 const hedges = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), hedgeMat, MAX_WALLS);
 hedges.castShadow = true;
@@ -163,14 +164,15 @@ mazeGroup.add(hedges);
 
 // Alas rumput labirin (sedikit lebih terang dari tanah di luar)
 {
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(MAZE_HW * 2 + 1, MAZE_Z1 - MAZE_Z0 + 5.2),
-    new THREE.MeshStandardMaterial({ color: 0x4d7f39, roughness: 1 }));
+  const lawnW = MAZE_HW * 2 + 1, lawnD = MAZE_Z1 - MAZE_Z0 + 5.2;
+  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(lawnW, lawnD),
+    new THREE.MeshStandardMaterial({ map: grassTexture([lawnW / 1.4, lawnD / 1.4]), color: 0xdce8cc, roughness: 1 }));
   lawn.rotation.x = -Math.PI / 2;
   lawn.position.set(0, 0.004, (MAZE_Z0 + MAZE_Z1) / 2 + 0.6);
   lawn.receiveShadow = true;
   mazeGroup.add(lawn);
   // Jalan setapak dari pintu gedung ke pintu masuk labirin
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), new THREE.MeshStandardMaterial({ color: 0xbca783, roughness: 0.9 }));
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 3.2), new THREE.MeshStandardMaterial({ map: pavingTexture([1.6 / 1.2, 3.2 / 1.2]), color: 0xe6cda6, roughness: 0.9 }));
   path.rotation.x = -Math.PI / 2;
   path.position.set(0, 0.006, MAZE_Z0 - 1.6);
   mazeGroup.add(path);
@@ -314,6 +316,7 @@ hudCss.textContent = `
   #maze-hud { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none;
     padding: 7px 16px; border-radius: 99px; background: rgba(12,14,22,.6); border: 1px solid rgba(255,255,255,.14);
     color: #f1eef8; font: 600 .95rem 'Segoe UI', sans-serif; letter-spacing: .4px; display: flex; gap: 12px; align-items: center; }
+  html.touch #maze-hud { top: 64px; } /* di bawah tombol ⏸ */
   #maze-hud.hidden { display: none; }
   #maze-hud .t.low { color: #ff6e6e; }
   #maze-hud .pt { color: #ff9ad5; font-size: .8rem; }

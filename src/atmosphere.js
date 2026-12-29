@@ -5,7 +5,7 @@
 // Pengaturan → Grafis: tinggi = penuh, sedang = sebagian, rendah = tanpa efek.
 // Mengubah .count / drawRange tidak memicu compile ulang shader.
 import * as THREE from 'three';
-import { FIELD, FIELD_BENCHES, FIELD_TREES } from './locations.js';
+import { FIELD, FIELD_BENCHES, FIELD_TREES, OYEN_GARDEN_SPOT } from './locations.js';
 import { dustMat } from './scenery.js';
 import { rng, canvasTexture } from './textures.js';
 
@@ -58,8 +58,12 @@ function createGrass() {
         mvPosition = modelViewMatrix * mvPosition;
         gl_Position = projectionMatrix * mvPosition;
       `);
+    // DoubleSide membalik normal di muka belakang → separuh helai menghadap tanah & tampak hitam.
+    // Normal condong ke atas dipakai apa adanya di kedua sisi.
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );\n  nonPerturbedNormal = normal;');
   };
-  mat.customProgramCacheKey = () => 'grass-wind-v1';
+  mat.customProgramCacheKey = () => 'grass-wind-v2';
 
   const mesh = new THREE.InstancedMesh(bladeGeometry(), mat, GRASS_MAX);
   mesh.frustumCulled = false;
@@ -75,8 +79,10 @@ function createGrass() {
     if (Math.abs(x - FIELD.centerX) < 1.3) return true; // jalur batu
     for (const b of FIELD_BENCHES) if (Math.abs(x - b.x) < 0.95 && Math.abs(z - b.z) < 0.4) return true;
     for (const [tx, tz] of FIELD_TREES) if (Math.hypot(x - tx, z - tz) < 0.35) return true;
-    return false;
+    return nearSpot(x, z) < 0.24;
   };
+  // Di depan bangku Mika rumputnya pendek (sering diinjak) — di sanalah Oyen tidur
+  const nearSpot = (x, z) => Math.hypot(x - OYEN_GARDEN_SPOT.x, z - OYEN_GARDEN_SPOT.z);
   let i = 0;
   // Urutan acak sudah merata → mengurangi .count tetap menyisakan rumput tersebar rata
   while (i < GRASS_MAX) {
@@ -84,7 +90,7 @@ function createGrass() {
     if (blocked(cx, cz)) continue;
     const x = cx + (r() - 0.5) * 0.25, z = cz + (r() - 0.5) * 0.25;
     if (blocked(x, z)) continue;
-    const h = 0.16 + r() * 0.26;
+    const h = (0.16 + r() * 0.26) * (0.35 + 0.65 * THREE.MathUtils.smoothstep(nearSpot(x, z), 0.35, 1.3));
     e.set((r() - 0.5) * 0.35, r() * Math.PI * 2, (r() - 0.5) * 0.35);
     q.setFromEuler(e);
     p.set(x, 0, z);

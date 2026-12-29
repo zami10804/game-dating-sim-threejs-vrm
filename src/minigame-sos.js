@@ -11,6 +11,7 @@ import { gameState, GAME_STATES } from './state.js';
 import { L } from './i18n.js';
 import {
   awardMinigame, byDifficulty, diffBadge, mikaBox, showOutcome, setMgHook, clearMgHook,
+  addQuitButton,
 } from './minigame-kit.js';
 import { setMikaExpression } from './npc.js';
 
@@ -84,7 +85,7 @@ export function startSosMinigame(controls, switchState, opts = {}) {
       #sos-grid button.lp { background: rgba(255,121,198,.18); } #sos-grid button.lm { background: rgba(121,198,255,.18); }
       #sos-grid button.lp.lm { background: linear-gradient(135deg, rgba(255,121,198,.2), rgba(121,198,255,.2)); }
       #sos-grid button.flash { transform: scale(1.1); }
-      #sos-ui .rule { color: #7d7b98; font-size: .78rem; }
+      #sos-ui .rule { color: #a5a2c2; font-size: .78rem; }
       @media (max-height: 600px) { #sos-grid { grid-template-columns: repeat(${N}, 46px); } #sos-grid button { width: 46px; height: 46px; font-size: 19px; } }
     </style>
     <h2>🃏 ${L('SOS Melawan Mika', 'SOS vs. Mika')} ${diffBadge({ helped })}</h2>
@@ -115,6 +116,7 @@ export function startSosMinigame(controls, switchState, opts = {}) {
   }
 
   let board, ps, ms, letter, playerTurn, done, aiTimer, streak;
+  const offQuit = practice ? addQuitButton(ui, () => { done = true; cleanup(); if (opts.onQuit) opts.onQuit(); }) : null;
   function say(text, expr) { mika.say(text, expr); if (!practice) setMikaExpression(expr === 'mikir' ? 'netral' : expr); }
   function setLetter(l) {
     letter = l;
@@ -261,6 +263,7 @@ export function startSosMinigame(controls, switchState, opts = {}) {
   }
   function cleanup() {
     clearTimeout(aiTimer);
+    if (offQuit) offQuit();
     document.removeEventListener('keydown', onKey, true);
     if (ui.parentNode) ui.parentNode.removeChild(ui);
     clearMgHook();

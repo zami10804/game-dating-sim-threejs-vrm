@@ -52,12 +52,11 @@ export default async function (t) {
 
   // Gumaman rapat OSIS di XI-C terdengar dari lorong
   await p.eval(() => { __game.teleport(-2.4, 13.2); });
-  await sleep(600);
+  await p.waitFor('__game.soundscape.murmur > 0.25', 8000);
   const sm = await p.g('__game.soundscape');
   t.expect(sm.murmur > 0.25, `dekat jendela XI-C (rapat OSIS): gumaman ${sm.murmur}`);
   await p.eval(() => { __game.teleport(-3.8, 44); });
-  await sleep(600);
-  t.expect((await p.g('__game.soundscape')).murmur < 0.05, 'ujung lorong: gumaman hilang');
+  t.expect(await p.waitFor('__game.soundscape.murmur < 0.05', 8000), 'ujung lorong: gumaman hilang');
 
   // ── Oyen tidur di lorong — bisa dielus ──
   const cat2 = await p.g('__game.cat');

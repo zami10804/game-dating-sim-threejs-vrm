@@ -85,7 +85,50 @@ function addTransformedRectObstacle(xMin, xMax, zMin, zMax, group, tall = false)
  * tall = setinggi langit-langit (dinding, lemari) → juga menahan kamera orang ketiga.
  */
 export function addWorldObstacle(xMin, xMax, zMin, zMax, tall = false) {
-  obstacles.push({ xMin, xMax, zMin, zMax, tall });
+  const obs = { xMin, xMax, zMin, zMax, tall, off: false };
+  obstacles.push(obs);
+  return obs; // simpan bila bendanya bisa hilang → setObstacleActive()
+}
+
+/**
+ * Nyalakan/matikan rintangan milik benda yang bisa hilang atau berpindah (tiang ujung
+ * lorong, Rara, Oyen) supaya tidak tertinggal penghalang yang tidak terlihat.
+ * (px, pz) = posisi pemain: rintangan baru aktif setelah pemain tidak berdiri di
+ * tempatnya — kalau tidak, pemain terkunci di dalam kotak dan tidak bisa bergerak.
+ */
+export function setObstacleActive(obs, on, px, pz) {
+  if (!on) { obs.off = true; return; }
+  if (!obs.off) return;
+  const r = PLAYER_RADIUS + 0.02;
+  if (px !== undefined && px + r > obs.xMin && px - r < obs.xMax && pz + r > obs.zMin && pz - r < obs.zMax) return;
+  obs.off = false;
+}
+
+// Daun pintu yang TERBUKA menonjol dari dinding. Ditulis sebagai kotak untuk pusat pemain
+// (radius sudah termasuk): longgar 0.1 m di sisi bukaan supaya jalan lewat pintu tidak
+// menyempit, 0.3 m di sisi luar & ujung daun supaya pemain tidak menembus papannya.
+const doorLeaves = []; // { xMin, xMax, zMin, zMax, isOpen() }
+const LEAF_IN = 0.1, LEAF_OUT = 0.3;
+/**
+ * @param {{x:number,z:number}} hinge  engsel   @param {{x:number,z:number}} dir  arah daun saat terbuka (satuan)
+ * @param {{x:number,z:number}} inward arah dari daun ke tengah bukaan (satuan)
+ * @param {number} len panjang daun   @param {() => boolean} isOpen
+ */
+export function addDoorLeaf(hinge, dir, inward, len, isOpen) {
+  const t = 0.04; // separuh tebal daun
+  const xs = [], zs = [];
+  for (const along of [0, len + 0.12]) for (const side of [t + LEAF_IN, -(t + LEAF_OUT)]) {
+    xs.push(hinge.x + dir.x * along + inward.x * side);
+    zs.push(hinge.z + dir.z * along + inward.z * side);
+  }
+  doorLeaves.push({ xMin: Math.min(...xs), xMax: Math.max(...xs), zMin: Math.min(...zs), zMax: Math.max(...zs), isOpen });
+}
+function overlapsLeaf(x, z) {
+  for (let i = 0; i < doorLeaves.length; i++) {
+    const d = doorLeaves[i];
+    if (x > d.xMin && x < d.xMax && z > d.zMin && z < d.zMax && d.isOpen()) return true;
+  }
+  return false;
 }
 
 /**
@@ -130,8 +173,12 @@ export function initCollisionDoorState(doorState, corridorDoors) {
   _corridorDoors = corridorDoors;
 }
 
-/** True jika titik (x, z) sedang tumpang-tindih dengan obstacle dinamis mana pun. */
+/**
+ * True jika titik (x, z) sedang tumpang-tindih dengan obstacle dinamis mana pun: karakter
+ * atau daun pintu terbuka (pintu bisa berayun ke tempat pemain berdiri).
+ */
 export function overlapsDynamic(x, z) {
+  if (overlapsLeaf(x, z)) return true;
   for (let i = 0; i < dynamicCircles.length; i++) {
     const c = dynamicCircles[i];
     const dx = x - c.x, dz = z - c.z;
@@ -169,7 +216,7 @@ function hitTest(x, z, r, ignoreDynamic, wallsOnly) {
   // 1. FURNITUR & OBSTACLE STATIS
   for (let i = 0; i < obstacles.length; i++) {
     const obs = obstacles[i];
-    if (wallsOnly && !obs.tall) continue;
+    if (obs.off || (wallsOnly && !obs.tall)) continue;
     if (x + r > obs.xMin && x - r < obs.xMax && z + r > obs.zMin && z - r < obs.zMax) {
       return true;
     }

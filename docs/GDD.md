@@ -47,7 +47,7 @@ labirin pagar tanaman, sampai taman belakang.
 | **Mika** | Teman sekelas yang menemani sepanjang cerita. Lawan main Engklek & SOS, menunggu di ujung lorong dan di bangku taman |
 | **M** | Pengirim catatan dan surat. Identitasnya terungkap bertahap lewat ending dan empat fragmen surat |
 | **Rara** | Teman sekelas di kantin (Babak 2–3). Memberi arah petunjuk gembok, "tersangka" M yang keliru, lawan main congklak |
-| **Oyen** | Kucing oranye sekolah. Berjemur di bangku teras (Babak 1, terlihat dari jendela XI-B), tidur di lorong (Babak 2–3), kembali ke teras saat Jalan-jalan Sore |
+| **Oyen** | Kucing oranye sekolah. Berjemur di bangku teras (Babak 1, terlihat dari jendela XI-B), tidur di lorong (Babak 2–3; sesudah mengikuti pemain ia berjalan pulang ke sana), kembali ke teras saat Jalan-jalan Sore. Bisa dielus: kamera membungkuk dan tangan Cuking mengusap punggungnya |
 
 ## 4. Struktur cerita
 
@@ -76,11 +76,11 @@ Waktu" hilang. Tidak ada pengurangan poin.
 | Mekanik | Aturan |
 |---|---|
 | Bergerak | Jalan 1,35 m/dtk (sama dengan Mika); tahan Shift lari 4 m/dtk. Joystick sentuh: dorong ke tepi untuk lari |
-| Interaksi (E) | Pintu, benda, tokoh, benda yang bisa diperiksa. Prompt di tengah layar |
+| Interaksi (E) | Pintu, benda, tokoh, benda yang bisa diperiksa. Prompt di bawah tengah layar, tidak menutupi tokoh |
 | Dialog | Gaya visual novel: papan nama, efek ketik dengan "suara" per tokoh, Kembali (Q), Riwayat (L), Auto (A), Skip (S, hanya teks yang sudah pernah dibaca) |
 | Pilihan & poin afeksi | Hangat +10, netral +5, dingin 0 (pilihan terakhir: hangat +10, netral 0). Minigame menang +10 / kalah +5; reaksi setelah minigame 0/3/5. Kenangan yang dibawa ke taman +5, piket +2 per tugas, petak umpet +3, bunga bonus labirin +3, kuis +1 per jawaban benar |
 | Petunjuk gembok | Empat petunjuk (bulan, minggu, hari, jam) di mading, kalender, catatan tempel jam lorong, dan flipchart rapat OSIS di XI-C (terbaca dari jendela lorong). Tercatat di Buku Harian (J); Rara memberi arah, dan membocorkan satu petunjuk bila kalah congklak |
-| Panduan | Kompas & penanda tujuan (bisa dimatikan — pencapaian "Tanpa Kompas"), hint di kanan atas, Denah (M) |
+| Panduan | Kanan atas: teks tujuan berdampingan dengan kompas & jaraknya; penanda 3D di lokasi (kompas & penanda bisa dimatikan — pencapaian "Tanpa Kompas"). Denah (M) |
 
 ## 6. Minigame
 
@@ -95,7 +95,8 @@ Waktu" hilang. Tidak ada pengurangan poin.
 **Tingkat kesulitan** (Pengaturan): Cerita / Normal / Tantangan. Bila kalah:
 **Coba lagi**, **Minta bantuan Mika** (lebih mudah), atau **Lewati**. Semua
 minigame bisa dimainkan ulang di **Mode Minigame** (layar judul) dengan rekor
-tersimpan; Gembok memakai kode acak dan Labirin 2D peta acak.
+tersimpan; Gembok memakai kode acak dan Labirin 2D peta acak. Pemain bisa keluar
+kapan saja (ESC / ✕ Keluar / B); permainan yang ditinggalkan tidak dicatat.
 
 ## 7. Ending
 
@@ -108,8 +109,8 @@ tersimpan; Gembok memakai kode acak dan Labirin 2D peta acak.
 | 🌅 **Bittersweet End** | Selain di atas |
 
 Ambang ada di `RULES` (`src/state.js`). Setiap ending menyimpan satu fragmen
-surat; ending punya adegan kamera sendiri (Best: menggenggam tangan lalu
-menoleh ke matahari senja; Secret: layar "rusak" seperti TV tabung).
+surat; ending punya adegan kamera sendiri (Best: kamera mendekat ke tangan yang
+bergandengan lalu menoleh ke matahari senja; Secret: layar "rusak" seperti TV tabung).
 
 **New Game+.** Setelah tamat, sebagian dialog berubah ("Mika samar-samar ingat"),
 tulisan papan tulis makin jelas setiap kali tamat, semua jam dinding berhenti
@@ -213,7 +214,7 @@ gedung yang bisa dicapai dari halaman.
 | Simpan otomatis | Checkpoint di awal Babak 2, 3, 4, 5 dan Epilog (tombol **Lanjutkan**); **Pilih Babak** untuk memulai dari babak mana pun yang pernah dicapai |
 | Buku Harian (J) | Petunjuk gembok, kenangan, piket, titipan teman, catatan kecil (taruhan es teh, Rara, congklak, petak umpet, Oyen), dan papan **"Siapa M?"**: bukti (catatan, Rara, jam, kalender, mading, surat bersegel); setelah ≥ 3 bukti pemain boleh menebak Mika / Rara / belum yakin, dan tebakannya ditanggapi di taman |
 | HP (H) | Pesan masuk mengikuti jam cerita. Titipan: Nadia (foto mading OSIS, Babak 2), Sinta (matikan lampu XI-A, Babak 2–3), Rara (surat untuk Bagas di meja XI-E — boleh ditolak; balasan Bagas di epilog). Semua memakan waktu cerita |
-| Misi Oyen | Minta ikan ke Bu Sri di kantin → beri Oyen → ia makan lalu mengikuti pemain ±75 dtk; bila sempat ikut, Oyen tidur di dekat bangku taman di epilog |
+| Misi Oyen | Minta ikan ke Bu Sri di kantin → beri Oyen → ia makan lalu mengikuti pemain ±75 dtk; bila sempat ikut, Oyen tidur di rumput depan bangku taman sepanjang epilog & ending |
 | Denah (M) | Posisi & arah pandang, Mika, pintu terbuka, petunjuk yang ditemukan, tujuan (bila panduan menyala); di halaman menampilkan nama sudut halaman |
 | Mode Foto (P) | Filter, bingkai, zoom; 12 foto terakhir di Galeri; Album Kenaikan Kelas (6 tempat, bersama Mika) |
 | Galeri | Ending & fragmen surat (dan balasan untuk M), pencapaian, foto, **Alur** (peta babak & ending), **Musik** (jukebox 10 trek) |
@@ -255,6 +256,13 @@ gedung yang bisa dicapai dari halaman.
 
 ## 10. Audio & visual
 
+- **Identitas pembuka.** Judul → loading → cutscene → intro memakai bahasa visual
+  yang sama: segel lilin **M** berwarna merah muda, huruf Yeseva One, teks krem di
+  atas ungu malam, dan ruang kelas XI-B pada cahaya sore. Satu tombol utama per
+  layar; pilihan lain tampil lebih tenang. Orang di jendela sengaja membelakangi
+  kamera supaya pertanyaan "Siapa M?" tetap terbuka. Setelah True End: "Lepaskan" =
+  fajar biru, kelas kosong, suratnya tiada; "Tetap di sini" = senja merah, ia masih
+  menunggu.
 - **Visual.** Low-poly bersih dengan tekstur buatan kode (kayu, keramik,
   teraso, poster, mading, fasad). Cahaya matahari berubah warna, tinggi, dan
   arah (bergeser 24°) mengikuti jam; berkas cahaya berdebu dari jendela. Grafis
@@ -266,8 +274,12 @@ gedung yang bisa dicapai dari halaman.
   dan kamera mendekat ke wajah Mika bila ia menghadap kamera.
 - **Animasi.** Semua pose dan gerak tokoh (duduk, bangkit, berjalan, berlari,
   melambai, menggenggam tangan, membaca kertas, ekspresi, gerak bibir) disusun
-  per tulang lewat kode di `src/animator.js` — bukan motion capture. Saat
-  menunggu, Mika melihat HP (ada ponsel di tangan), menyelipkan rambut,
+  per tulang lewat kode di `src/animator.js` — bukan motion capture. Tangan yang
+  menyentuh sesuatu dihitung dari titik sentuhnya (IK): kertas dijepit ibu jari &
+  empat jari, daun pintu baru berayun setelah gagangnya dipegang (dan pemain mundur
+  selangkah bila berdiri terlalu rapat), kenangan diperlihatkan di tangan, telapak
+  mengikuti punggung Oyen saat mengelus, dan genggaman Best End mempertemukan
+  tangan kedua tokoh. Saat menunggu, Mika melihat HP (ada ponsel di tangan), menyelipkan rambut,
   meregang, atau menoleh; sudut lengannya dicari secara numerik pada kerangka
   model. Bila terus ditatap dari dekat ia memalingkan wajah, dan dengan afeksi
   tinggi pipinya merona (bidang rona ditempel di kepala, karena model tidak
@@ -308,9 +320,13 @@ semua data.
   perabotnya sendiri saat dibangun.
 - Simpanan: `localStorage` (pengaturan, checkpoint & simpanan per babak,
   galeri, pencapaian, rekor, balasan surat, log playtest).
-- Tes: 12 suite end-to-end di browser sungguhan (`npm test`), mencakup alur
+- Layar pembuka digambar dari dunia yang sama (`title-scene.js`): kamera ditukar
+  hanya selama satu panggilan gambar, jadi posisi & kontrol pemain tidak tersentuh.
+- Tes: 15 suite end-to-end di browser sungguhan (`npm test`), mencakup alur
   lengkap, semua ending, bahasa, sentuh, visual, denah jendela, fitur
-  tambahan termasuk uji banjir halaman, kehidupan sekolah & misi sampingan, dan
+  tambahan termasuk uji banjir halaman, kehidupan sekolah & misi sampingan,
+  stabilitas (penghalang, daun pintu, keluar dari minigame, WebGL gagal), layar
+  pembuka & susunan HUD di lima ukuran layar, dan
   **regresi visual** (enam sudut pandang dibandingkan piksel dengan gambar acuan
   di `tests/visual-baseline/`; batas 1,5% piksel, dan uji kepekaan menunjukkan
   perubahan pakaian Mika saja sudah memberi 4,5%). Tes menunggu kondisi (mis. prompt

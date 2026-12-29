@@ -11,7 +11,7 @@ export const session = {
   cinematicLookTarget: null,  // THREE.Vector3 — kamera menoleh halus ke sini saat mouse lepas
   cinematicTrackMika:  false, // kamera mengikuti kepala Mika (mis. Mika berjalan pergi)
   cinematicSpeed:      3,     // kecepatan kamera menoleh (lebih kecil = lebih pelan, mis. ke matahari)
-  cinematicShot:       null,  // { pos, target: Vector3|'mika', speed, lookSpeed } — sorotan kamera ending (tubuh Cuking terlihat)
+  cinematicShot:       null,  // { pos, target: Vector3|'mika', speed, lookSpeed, safe?, fp? } — sorotan kamera ending (tubuh Cuking terlihat; fp = tanpa kepala)
   minigameMode:        false, // sedang di Mode Minigame (dari layar judul)
   corridorHints:       false, // petunjuk pintu bercahaya & kenangan di lorong aktif
   ended:               false, // layar ending sudah tampil

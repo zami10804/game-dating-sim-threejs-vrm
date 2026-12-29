@@ -90,8 +90,9 @@ style.textContent = `
     min-height: 60px; margin: 2px 0 14px; font-size: 17px; line-height: 1.75; letter-spacing: .15px;
     cursor: pointer; white-space: pre-line;
   }
-  #dlg .dlg-text.typing::after {
-    content: '▍'; margin-left: 2px; color: var(--accent); animation: dlgCaret .8s steps(1) infinite;
+  #dlg .dlg-text .rest { visibility: hidden; } /* sisa teks memesan tempat: kata tidak meloncat baris, kotak tidak membesar */
+  #dlg .dlg-text.typing .tw::after {
+    content: '▍'; position: absolute; margin-left: 2px; color: var(--accent); animation: dlgCaret .8s steps(1) infinite;
   }
   #dlg.who-narasi .dlg-text { font-style: italic; color: #b9b6cf; text-align: center; }
   #dlg.who-surat .dlg-text { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #f3e3c3; font-size: 17.5px; }
@@ -194,7 +195,7 @@ style.textContent = `
   #dlg-log .log-empty { padding: 40px 0; text-align: center; color: #6f6c8a; font-size: 14px; }
   #dlg-log .log-chapter {
     display: flex; align-items: center; gap: 12px; margin: 20px 0 6px;
-    font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #6272a4;
+    font-size: 10px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: #a9b6e3;
   }
   #dlg-log .log-chapter::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,.07); }
   #dlg-log .log-line { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 6px 0; font-size: 14.5px; line-height: 1.6; }
@@ -271,6 +272,12 @@ onSettingsChange((key, v, s) => { if (key === 'textSize' || key === 'highContras
 // ═══════════════════════════════════════════════════════════════
 // DOM — KOTAK DIALOG
 // ═══════════════════════════════════════════════════════════════
+/** Tepi atas kotak dialog sebagai bagian tinggi layar (0 atas … 1 bawah; 1 = tidak tampil). */
+export function dialogTop() {
+  const r = root.getBoundingClientRect();
+  return r.height > 0 ? Math.min(1, Math.max(0, r.top / window.innerHeight)) : 1;
+}
+
 const root = document.createElement('div');
 root.id = 'dlg';
 root.innerHTML = `
@@ -607,7 +614,10 @@ function typeText(text) {
   if (speed <= 0) { elText.textContent = text; return; } // instan
   typing = true;
   setTypingHook(true);
-  elText.textContent = '';
+  const shown = document.createElement('span'), rest = document.createElement('span');
+  shown.className = 'tw'; rest.className = 'rest';
+  rest.textContent = text;
+  elText.replaceChildren(shown, rest);
   elText.classList.add('typing');
   // Suara bicara per tokoh (Pengaturan → Dialog): gumaman bersuku kata mengikuti
   // vokal teks & ekspresi. Narasi dan isi hati (teks dalam kurung) tanpa suara.
@@ -616,12 +626,14 @@ function typeText(text) {
   const thought = /^\s*\(/.test(text);
   const speak = on && !thought ? SPEAK_VOICE[cur.who] : null;
   const blip = on && !speak ? BLIP_VOICE[cur.who] : null;
-  const mood = cur && cur.who === 'mika' ? (cur.expr || 'netral') : (cur && cur.mood) || 'netral';
+  const src = (cur && cur.src) || {}; // expr / mood ditulis di naskah
+  const mood = (cur && cur.who === 'mika' ? src.expr : src.mood) || 'netral';
   const qAt = /\?\s*$/.test(text) ? text.length - 6 : Infinity; // nada naik di ujung pertanyaan
   let i = 0;
   typeTimer = setInterval(() => {
     i = Math.min(text.length, i + 1);
-    elText.textContent = text.slice(0, i);
+    shown.textContent = text.slice(0, i);
+    rest.textContent = text.slice(i);
     if (speak) { if (sfxVoiceChar(speak, text[i - 1], text[i - 2], { mood, rise: i >= qAt ? 0.25 : 0 })) _spoken++; }
     else if (blip && /[\p{L}\p{N}]/u.test(text[i - 1])) sfxBlip(blip);
     if (i >= text.length) { stopTyping(); updateFooter(); scheduleAuto(); }

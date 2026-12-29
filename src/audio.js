@@ -7,13 +7,22 @@
 //   efek     → sfxBus   ─┼→ master → speaker
 //   suasana  → ambBus → sfxBus (ikut volume efek)
 //   langkah di lorong juga lewat echo (delay + feedback)
+//   master → limiter → speaker (banyak suara bersamaan tidak pecah)
+// Tab disembunyikan → seluruh audio dijeda (dulu ketukan musik yang terlewat menumpuk
+// dan berbunyi sekaligus saat kembali).
 
 const AC  = window.AudioContext || window.webkitAudioContext;
 const ctx = AC ? new AC() : null;
 
+const LIMITER_TRIM = 0.62;
 let master, musicBus, mikaBus, sfxBus, ambBus, echoIn, echoWet, noiseBuf;
 if (ctx) {
-  master   = ctx.createGain(); master.connect(ctx.destination);
+  master   = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -8; limiter.knee.value = 6; limiter.ratio.value = 12;
+  limiter.attack.value = 0.003; limiter.release.value = 0.18;
+  const trim = ctx.createGain(); trim.gain.value = LIMITER_TRIM; // imbangi make-up gain bawaan compressor
+  master.connect(limiter); limiter.connect(trim); trim.connect(ctx.destination);
   musicBus = ctx.createGain(); musicBus.connect(master);
   // Lapisan musik "Mika": kotak musik satu oktaf di atas melodi, makin keras saat dekat Mika
   mikaBus  = ctx.createGain(); mikaBus.gain.value = 0; mikaBus.connect(musicBus);
@@ -35,7 +44,14 @@ if (ctx) {
 }
 
 export function getAudioCtx() { return ctx; }
-function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
+function resume() { if (ctx && ctx.state === 'suspended' && !document.hidden) ctx.resume(); }
+if (ctx) {
+  let wasRunning = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { wasRunning = ctx.state === 'running'; if (wasRunning) ctx.suspend(); }
+    else if (wasRunning) ctx.resume();
+  });
+}
 
 // ── Volume (0–1, kurva kuadrat agar terasa natural) ─────────────
 let _musicGain = 1;
@@ -47,7 +63,7 @@ export function setSfxVolume(v)   { if (sfxBus)   sfxBus.gain.setTargetAtTime(v 
 
 // ── Primitif ────────────────────────────────────────────────────
 function tone(freq, dur, vol, type = 'sine', { when = 0, attack = 0.005, bus = sfxBus, echo = false, glideTo = 0 } = {}) {
-  if (!ctx) return;
+  if (!ctx || document.hidden) return;
   try {
     resume();
     const t = ctx.currentTime + when;
@@ -66,7 +82,7 @@ function tone(freq, dur, vol, type = 'sine', { when = 0, attack = 0.005, bus = s
 }
 
 function noise(dur, vol, { type = 'lowpass', freq = 800, q = 0.8, when = 0, attack = 0.004, bus = sfxBus, echo = false, sweepTo = 0 } = {}) {
-  if (!ctx) return;
+  if (!ctx || document.hidden) return;
   try {
     resume();
     const t = ctx.currentTime + when;
@@ -524,6 +540,8 @@ export function startBGM() {
   _nextBeatAt = ctx.currentTime + 0.1;
   _bgmTimer = setInterval(() => {
     if (ctx.state !== 'running') return;
+    // Timer sempat tertahan (tab di latar, mesin tersendat): lanjut dari sekarang, jangan mengejar
+    if (_nextBeatAt < ctx.currentTime) _nextBeatAt = ctx.currentTime + 0.05;
     // Jadwalkan ketukan yang jatuh dalam 0,3 dtk ke depan
     while (_nextBeatAt < ctx.currentTime + 0.3) {
       scheduleBeat(_nextBeatAt);
@@ -556,6 +574,10 @@ export function setBGMTheme(name) {
 let _amb = null;      // { nodes: [...], timers: [...] }
 let _ambName = null;
 let _echoOn = false;
+let _clockTicks = true;
+/** New Game+: jam dinding berhenti di 15.00 → detaknya juga tidak terdengar. */
+export function setClockTicking(on) { _clockTicks = !!on; }
+export function isClockTicking() { return _clockTicks; }
 
 function loopNoise(vol, type, freq, q = 0.7) {
   const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
@@ -595,7 +617,7 @@ export function setAmbience(name) {
     amb.nodes.push(loopNoise(0.006, 'lowpass', 220));
     let tick = 0;
     amb.timers.push(setInterval(() => { // jam dinding
-      if (ctx.state !== 'running') return;
+      if (ctx.state !== 'running' || !_clockTicks) return;
       tone(tick++ % 2 ? 2900 : 3300, 0.03, 0.012, 'square', { bus: ambBus });
     }, 1000));
   } else if (name === 'lorong') {
@@ -613,7 +635,7 @@ export function setAmbience(name) {
     }
     let tick = 0;
     amb.timers.push(setInterval(() => {
-      if (ctx.state !== 'running') return;
+      if (ctx.state !== 'running' || !_clockTicks) return;
       tone(tick++ % 2 ? 2500 : 2800, 0.03, 0.01, 'square', { bus: ambBus });
     }, 1000));
   } else if (name === 'taman') {

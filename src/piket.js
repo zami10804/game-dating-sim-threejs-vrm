@@ -119,14 +119,14 @@ ui.id = 'piket-ui';
 ui.className = 'hidden';
 document.body.appendChild(ui);
 
-/** Animasi "sedang bekerja" (gerak & input ditahan), lalu onDone. */
-function work(text, secs, onDone) {
+/** Animasi "sedang bekerja" (gerak & input ditahan), lalu onDone. spots = titik yang diraih tangan bergantian. */
+function work(text, secs, spots, onDone) {
   session.panel = { id: 'piket', onKey: e => e.preventDefault() };
   ui.innerHTML = `<div class="pk-work">${text}<div class="pk-bar"><i></i></div></div>`;
   ui.classList.remove('hidden');
   const bar = ui.querySelector('i');
   const t0 = performance.now();
-  handAction('reach');
+  spots.forEach((at, i) => setTimeout(() => { if (session.panel && session.panel.id === 'piket') handAction('reach', { at }); }, i * 700));
   const tick = () => {
     const k = Math.min(1, (performance.now() - t0) / (secs * 1000));
     bar.style.width = `${k * 100}%`;
@@ -206,14 +206,14 @@ function sortGame(onDone) {
 export function performPiket(it, opts = {}) {
   const spend = opts.spendTime || (() => {});
   if (it.task === 'papan') {
-    work(L('🧽 Menghapus papan tulis...', '🧽 Wiping the whiteboard...'), 2.2, () => {
+    work(L('🧽 Menghapus papan tulis...', '🧽 Wiping the whiteboard...'), 2.2, [-0.45, 0.45, 0].map((dx, i) => BOARD_POS.clone().add(new THREE.Vector3(dx, 0.05 - i * 0.18, 0))), () => {
       spend(3);
       award('papan', L('Eh, kamu hapus papannya? Makasih~ hari ini kan jadwal piket kita.', "Oh, you wiped the board? Thanks~ it's our duty day, after all."));
       maybeResumeLock();
     });
   } else if (it.task === 'kursi') {
     const ch = it.chair;
-    work(L('🪑 Merapikan kursi...', '🪑 Straightening the chair...'), 0.9, () => {
+    work(L('🪑 Merapikan kursi...', '🪑 Straightening the chair...'), 0.9, [new THREE.Vector3(ch.obj.position.x, 0.84, ch.obj.position.z)], () => {
       ch.done = true;
       ch.anim = 1;
       spend(1);

@@ -49,6 +49,7 @@ css.textContent = `
     background: rgba(255,255,255,.06); color: #f1eef8; }
   #photo-ui .bar button.shoot { background: linear-gradient(135deg, #ff79c6, #bd93f9); color: #170b1b; border: 0; padding: 8px 16px; }
   #photo-ui .bar small { opacity: .65; font-weight: 500; }
+  html.touch #photo-ui .bar small { display: none; } /* petunjuk tombol keyboard */
   #photo-ui .tag { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px;
     background: rgba(10,10,20,.6); color: #ff9ad5; font: 700 .8rem 'Segoe UI', sans-serif; letter-spacing: 1.2px; }
   #photo-flash { position: fixed; inset: 0; background: #fff; z-index: 2000; opacity: 0; pointer-events: none; transition: opacity .35s; }
