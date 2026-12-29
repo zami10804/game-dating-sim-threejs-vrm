@@ -208,7 +208,7 @@ export function resetMoveState() {
 window.addEventListener('blur', resetMoveState);
 
 const ANALOG_DEAD = 0.12; // zona mati joystick
-const ANALOG_RUN  = 0.88; // dorong joystick sampai tepi = lari
+export const ANALOG_RUN = 0.88; // mulai dari sini = lari (stik gamepad penuh, atau tombol lari di layar sentuh)
 
 export function isMoving() {
   return canPlayerAct() && (moveState.forward || moveState.back || moveState.left || moveState.right
@@ -289,7 +289,7 @@ function updateMovement(delta) {
   const a = moveState.analog;
   let speed;
   if (a.mag > ANALOG_DEAD) {
-    // Joystick: dorong sedikit = jalan pelan, sampai tepi = lari
+    // Joystick / stik: dorong sedikit = jalan pelan
     _v_vel.addScaledVector(_v_dir, a.y).addScaledVector(_v_side, -a.x);
     _running = a.mag >= ANALOG_RUN;
     speed = _running ? RUN_SPEED

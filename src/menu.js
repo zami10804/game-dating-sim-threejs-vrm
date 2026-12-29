@@ -21,6 +21,7 @@ import { setMenuKeyHandler } from './input.js';
 import { session } from './session.js';
 import { L, isEN } from './i18n.js';
 import { TOUCH } from './device.js';
+import { CAN_FULLSCREEN, NEEDS_MANUAL_INSTALL, isFullscreen, toggleFullscreen, canInstall, promptInstall } from './fullscreen.js';
 import { ACHIEVEMENTS, achievementCount, unlock } from './achievements.js';
 import { startEngklekMinigame } from './minigame-engklek.js';
 import { startSosMinigame } from './minigame-sos.js';
@@ -333,8 +334,8 @@ const settingsEl = el(`
         <button class="mn-switch" data-t="headBob" aria-label="${L('Efek gerak kamera', 'Camera motion effects')}"></button></div>
       <div class="mn-row"><div class="mn-label">${L('Tampilkan FPS', 'Show FPS')}<span>${L('untuk uji di HP/laptop: FPS, frame terlambat (ms), draw call & tingkat grafis', 'for device testing: FPS, slowest frame (ms), draw calls & graphics level')}</span></div>
         <button class="mn-switch" data-t="showFps" aria-label="FPS"></button></div>
-      <div class="mn-row"><div class="mn-label">${L('Layar penuh', 'Fullscreen')}</div>
-        <button class="mn-switch" data-t="fullscreen" aria-label="${L('Layar penuh', 'Fullscreen')}"></button></div>
+      ${CAN_FULLSCREEN ? `<div class="mn-row"><div class="mn-label">${L('Layar penuh', 'Fullscreen')}${TOUCH ? `<span>${L('menyala sendiri saat layar disentuh', 'turns on by itself when you touch the screen')}</span>` : ''}</div>
+        <button class="mn-switch" data-t="fullscreen" aria-label="${L('Layar penuh', 'Fullscreen')}"></button></div>` : ''}
 
       <div class="mn-section">${L('Penampilan Cuking', "Cuking's look")}</div>
       <div class="mn-row"><div class="mn-label">${L('Warna jaket', 'Jacket colour')}<span>${L('terlihat di kamera orang ketiga, bayangan & lengan', 'visible in third person, shadows & sleeves')}</span></div>
@@ -382,7 +383,7 @@ function renderSettings() {
   });
   settingsEl.querySelectorAll('.mn-switch').forEach(sw => {
     const k = sw.dataset.t;
-    const on = k === 'fullscreen' ? !!document.fullscreenElement : !!s[k];
+    const on = k === 'fullscreen' ? isFullscreen() : !!s[k];
     sw.classList.toggle('on', on);
     sw.setAttribute('aria-pressed', on);
   });
@@ -443,10 +444,7 @@ settingsEl.addEventListener('click', async e => {
   if (sw) {
     const k = sw.dataset.t;
     if (k === 'fullscreen') {
-      try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-      } catch (err) { /* browser menolak */ }
+      await toggleFullscreen();
     } else {
       setSetting(k, !getSettings()[k]);
     }
@@ -909,7 +907,7 @@ if (overlay) {
       if (mode === 'start') {
         title.textContent = TOUCH ? L('Ketuk untuk mulai', 'Tap to start') : L('Klik untuk mulai', 'Click to start');
         sub.textContent = TOUCH
-          ? L('Joystick kiri untuk berjalan, geser layar kanan untuk melihat. Tombol ⏸ untuk jeda.', 'Left joystick to walk, drag the right side to look. ⏸ to pause.')
+          ? L('Joystick kiri untuk berjalan, 🏃 untuk lari, geser layar untuk melihat. ⏸ untuk jeda.', 'Left joystick to walk, 🏃 to run, drag the screen to look. ⏸ to pause.')
           : L('Mouse akan dikunci untuk melihat sekitar — tekan ESC kapan saja untuk jeda.', 'The mouse will be locked to look around — press ESC any time to pause.');
       } else {
         title.textContent = L('Jeda', 'Paused');
@@ -1017,6 +1015,24 @@ if (btnFreeRoam) {
 document.getElementById('btn-gallery')?.addEventListener('click', () => openGallery());
 document.getElementById('btn-settings')?.addEventListener('click', openSettings);
 document.getElementById('btn-minigame')?.addEventListener('click', openMinigameMenu);
+
+// Ponsel: pasang di layar utama → berikutnya gim langsung layar penuh sejak dibuka
+const installBtn = document.getElementById('btn-install');
+const showInstall = () => { if (installBtn) installBtn.style.display = canInstall() ? '' : 'none'; };
+installBtn?.addEventListener('click', async () => {
+  if (NEEDS_MANUAL_INSTALL) {
+    await confirmDialog(L('Pasang gim', 'Install the game'),
+      L('Ketuk tombol Bagikan di Safari, pilih "Tambah ke Layar Utama", lalu buka gim dari ikonnya. Gim akan tampil layar penuh tanpa bilah alamat.',
+        'Tap the Share button in Safari, choose "Add to Home Screen", then open the game from its icon. It will run fullscreen without the address bar.'),
+      L('Mengerti', 'Got it'));
+    return;
+  }
+  await promptInstall();
+  showInstall();
+});
+window.addEventListener('installable', showInstall);
+window.addEventListener('appinstalled', () => { window.__installPrompt = null; showInstall(); });
+showInstall();
 
 // Tombol "Mulai" ditangani skrip inline di index.html; bila ada checkpoint,
 // minta konfirmasi dulu karena mulai baru akan menimpanya.

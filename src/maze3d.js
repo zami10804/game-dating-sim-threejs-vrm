@@ -317,6 +317,7 @@ hudCss.textContent = `
     padding: 7px 16px; border-radius: 99px; background: rgba(12,14,22,.6); border: 1px solid rgba(255,255,255,.14);
     color: #f1eef8; font: 600 .95rem 'Segoe UI', sans-serif; letter-spacing: .4px; display: flex; gap: 12px; align-items: center; }
   html.touch #maze-hud { top: 64px; } /* di bawah tombol ⏸ */
+  @media (orientation: landscape) { html.touch:has(#maze-hud:not(.hidden)) #hud-hint { max-width: min(280px, calc(50vw - 192px)); } } /* tidak sampai ke penghitung waktu */
   #maze-hud.hidden { display: none; }
   #maze-hud .t.low { color: #ff6e6e; }
   #maze-hud .pt { color: #ff9ad5; font-size: .8rem; }

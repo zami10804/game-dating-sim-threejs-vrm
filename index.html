@@ -22,6 +22,21 @@
     })();
   </script>
   <link rel="preload" href="/fonts/yeseva-one-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- Dipasang di layar utama ponsel: ikon sendiri, langsung layar penuh & mendatar (src/fullscreen.js) -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#160a1c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Fall in Love" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <script>
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); // tombolnya ada di layar judul
+      window.__installPrompt = e;
+      window.dispatchEvent(new Event('installable'));
+    });
+  </script>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>" />
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -193,6 +208,17 @@
       #title-screen .menu-btn.small { min-height: 34px; padding: 4px 9px; font-size: .8rem; }
       #title-screen .menu-btn.small:first-child { margin-left: 4px; }
       #title-screen .credits { left: max(26px, env(safe-area-inset-left)); bottom: 6px; font-size: .56rem; line-height: 1.4; max-width: 78vw; }
+    }
+    /* Ponsel mendatar dengan bilah browser masih tampil (mis. Safari iPhone) */
+    @media (max-height: 350px) {
+      #title-screen .ts-col { padding: 6px 0 36px; }
+      #title-screen h1 { font-size: 1.9rem; margin-bottom: 0; }
+      #title-screen .ts-tag { font-size: .86rem; line-height: 1.2; }
+      #title-screen .subtitle { display: none; }
+      #title-screen .ts-menu { margin-top: 6px; gap: 0 6px; }
+      #title-screen .menu-btn.primary { min-height: 40px; padding-top: 3px; padding-bottom: 3px; }
+      #title-screen .menu-btn.item { min-height: 34px; padding-top: 3px; padding-bottom: 3px; }
+      #title-screen .menu-row { margin-top: 2px; padding-top: 2px; }
     }
     /* Jendela tegak: adegan di atas, menu di bawah */
     @media (max-aspect-ratio: 4/5) {
@@ -385,6 +411,7 @@
   <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.7 8.7h.01M15.3 8.7h.01M12 12h.01M8.7 15.3h.01M15.3 15.3h.01" stroke-width="2.6"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0ZM7.5 5.5H4.3c0 3 1.2 5 3.7 5.3M16.5 5.5h3.2c0 3-1.2 5-3.7 5.3M12 14v3.5M8.5 20.5h7M9.5 20.5c0-2 1-3 2.5-3s2.5 1 2.5 3"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 3h8a1.8 1.8 0 0 1 1.8 1.8v14.4A1.8 1.8 0 0 1 16 21H8a1.8 1.8 0 0 1-1.8-1.8V4.8A1.8 1.8 0 0 1 8 3ZM12 7.5v6.5M9.3 11.6 12 14.3l2.7-2.7M10.5 17.8h3"/></symbol>
   <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.5 7h9a5 5 0 0 1 4.9 4.2l.7 4.3a2.6 2.6 0 0 1-4.6 2L15.5 15h-7l-2 2.5a2.6 2.6 0 0 1-4.6-2l.7-4.3A5 5 0 0 1 7.5 7ZM8 9.7v3M6.5 11.2h3M15.3 12.3h.01M17.3 10.3h.01"/></symbol>
 </svg>
 
@@ -405,6 +432,7 @@
       <button class="menu-btn item ts-in" style="--i:4;display:none" id="btn-chapters"><svg class="ts-ico" aria-hidden="true"><use href="#i-book"/></svg><span data-en="Chapter Select">Pilih Babak</span></button>
       <button class="menu-btn item ts-in" style="--i:5;display:none" id="btn-freeroam"><svg class="ts-ico" aria-hidden="true"><use href="#i-tree"/></svg><span data-en="Afternoon Stroll">Jalan-jalan Sore</span></button>
       <button class="menu-btn item ts-in" style="--i:6" id="btn-minigame"><svg class="ts-ico" aria-hidden="true"><use href="#i-dice"/></svg><span data-en="Minigame Mode">Mode Minigame</span></button>
+      <button class="menu-btn item ts-in" style="--i:6;display:none" id="btn-install"><svg class="ts-ico" aria-hidden="true"><use href="#i-phone"/></svg><span data-en="Install Game">Pasang Gim</span></button>
       <div class="menu-row ts-in" style="--i:7">
         <button class="menu-btn small" id="btn-gallery"><svg class="ts-ico" aria-hidden="true"><use href="#i-trophy"/></svg><span data-en="Gallery">Galeri</span></button>
         <button class="menu-btn small" id="btn-settings"><svg class="ts-ico" aria-hidden="true"><use href="#i-gear"/></svg><span data-en="Settings">Pengaturan</span></button>
@@ -486,8 +514,9 @@
       <tr class="only-mouse"><td>P</td><td data-en="Photo mode (Space shoot · 1–4 filter · F frame · Q/E zoom)">Mode foto (Spasi potret · 1–4 filter · F bingkai · Q/E zoom)</td></tr>
       <tr class="only-mouse"><td>ESC</td><td data-en="Pause menu (resume, settings, back to title)">Menu jeda (lanjutkan, pengaturan, kembali ke judul)</td></tr>
       <tr class="group only-touch"><td colspan="2" data-en="Touch screen">Layar sentuh</td></tr>
-      <tr class="only-touch"><td data-en="Left joystick">Joystick kiri</td><td data-en="Walk — push to the edge to run">Jalan — dorong sampai tepi untuk lari</td></tr>
-      <tr class="only-touch"><td data-en="Drag right side">Geser layar kanan</td><td data-en="Look around">Lihat sekitar</td></tr>
+      <tr class="only-touch"><td data-en="Left joystick">Joystick kiri</td><td data-en="Walk — a light push walks slower">Jalan — dorong sedikit untuk jalan pelan</td></tr>
+      <tr class="only-touch"><td>🏃</td><td data-en="Run — tap to keep running, tap again to stop · or hold">Lari — ketuk untuk terus berlari, ketuk lagi untuk berhenti · atau tahan</td></tr>
+      <tr class="only-touch"><td data-en="Drag the screen">Geser layar</td><td data-en="Look around">Lihat sekitar</td></tr>
       <tr class="only-touch"><td>✋</td><td data-en="Interact (glows when something is in reach)">Interaksi (menyala bila ada yang bisa disentuh)</td></tr>
       <tr class="only-touch"><td>☰ / ⏸</td><td data-en="Dialogue log / pause menu">Riwayat dialog / menu jeda</td></tr>
       <tr class="only-touch"><td>🎥</td><td data-en="Switch camera: first person ⇄ third person">Ganti kamera: orang pertama ⇄ orang ketiga</td></tr>
@@ -563,7 +592,7 @@ function beginGame(isContinue) {
       T('Tip: Ingat-ingat angka yang Mika sebutkan — suatu saat akan berguna', 'Tip: Remember the numbers Mika mentions — they will come in handy'),
       T('Tip: Perhatikan pintu yang bercahaya — mungkin ada sesuatu yang tersembunyi', 'Tip: Watch for glowing doors — something may be hidden there'),
       T('Tip: Ruang-ruang di lorong (termasuk kantin) menyimpan kenangan kecil untuk Mika', 'Tip: The rooms along the corridor (the canteen too) hold small memories for Mika'),
-      touch ? T('Tip: Dorong joystick sampai tepi untuk berlari', 'Tip: Push the joystick all the way to run')
+      touch ? T('Tip: Ketuk 🏃 untuk berlari — tanpa itu kamu berjalan selangkah dengan Mika', 'Tip: Tap 🏃 to run — without it you walk in step with Mika')
             : T('Tip: Tahan Shift untuk berlari — tanpa Shift kamu berjalan selangkah dengan Mika', 'Tip: Hold Shift to run — without it you walk in step with Mika'),
       T('Tip: Jam terus berjalan — bel terakhir berbunyi pukul 15.00', 'Tip: The clock keeps ticking — the final bell rings at 3 PM'),
       T('Tip: Progres tersimpan otomatis di awal setiap babak', 'Tip: Progress is saved automatically at the start of each chapter'),

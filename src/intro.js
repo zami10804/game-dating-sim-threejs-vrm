@@ -136,8 +136,9 @@ export function showIntroScreen() {
 
   const key = (k, id, en) => `<span>${k.split('+').map(x => `<kbd>${x}</kbd>`).join('')} ${L(id, en)}</span>`;
   const keys = TOUCH ? `
-        <span>🕹️ ${L('Joystick kiri: jalan — dorong ke tepi untuk lari', 'Left joystick: walk — push to the edge to run')}</span>
-        <span>👆 ${L('Geser layar kanan: melihat', 'Drag the right side: look')}</span>
+        <span>🕹️ ${L('Joystick kiri: jalan', 'Left joystick: walk')}</span>
+        <span>🏃 ${L('Lari (ketuk / tahan)', 'Run (tap / hold)')}</span>
+        <span>👆 ${L('Geser layar: melihat', 'Drag the screen: look')}</span>
         <span>✋ ${L('Interaksi', 'Interact')}</span>
         <span>☰ ${L('Riwayat', 'Log')}</span>
         <span>🎥 ${L('Kamera', 'Camera')}</span>

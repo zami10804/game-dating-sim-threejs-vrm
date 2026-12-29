@@ -41,7 +41,7 @@ styleEl.innerHTML = `
   #hud-hint { max-width: 280px; }
   html.touch #hud-hint { max-width: min(280px, calc(50vw - 128px)); } /* tidak sampai ke tombol jeda di tengah atas */
   /* Layar sentuh tegak: prompt di atas joystick & tombol aksi, tombol jeda pindah ke pojok */
-  @media (max-width: 640px) {
+  @media (max-width: 640px) and (orientation: portrait) {
     html.touch { --prompt-bottom: 196px; }
     html.touch #hud { top: 68px !important; }
     html.touch #hud-hint { max-width: 230px; }

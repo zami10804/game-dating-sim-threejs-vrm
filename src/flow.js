@@ -501,7 +501,7 @@ export function switchState(next, opts = {}) {
         updateHUD();
         setTimeout(() => showToast(L('📝 Sepertinya ada sesuatu di atas mejamu...', '📝 Looks like there\'s something on your desk...'), 4000), 300);
         setTimeout(() => showToast(TOUCH
-          ? L('👣 Joystick kiri untuk berjalan — dorong sampai tepi untuk berlari', '👣 Left joystick to walk — push it all the way to run')
+          ? L('👣 Joystick kiri untuk berjalan — ketuk 🏃 untuk berlari', '👣 Left joystick to walk — tap 🏃 to run')
           : L('👣 Kamu berjalan sepelan Mika — tahan Shift untuk berlari', '👣 You walk at Mika\'s pace — hold Shift to run'), 4200), 4800);
       });
       break;

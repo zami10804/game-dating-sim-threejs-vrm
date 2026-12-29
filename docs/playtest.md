@@ -80,7 +80,7 @@ Tandai juga bila terjadi:
 - [ ] Pemain berjalan **mendahului** Mika lalu menunggu lama
 - [ ] Pemain **tertinggal jauh** dari Mika
 - [ ] Pemain **tersangkut** di antara meja kelas (tulis kelas & lorong mana: tengah, antar-kolom, antar-baris, tepi jendela)
-- [ ] Pemain tidak sadar bisa **berlari** (tahan Shift / dorong joystick ke tepi)
+- [ ] Pemain tidak sadar bisa **berlari** (tahan Shift / tombol 🏃 di ponsel)
 - [ ] Pemain membuka **Riwayat Dialog** (L) untuk mencari petunjuk gembok
 - [ ] Muncul toast **"Waktu terus berjalan…"** (pemain terlambat)
 - [ ] Pemain menemukan **kantin**

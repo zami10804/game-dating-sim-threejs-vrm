@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
   showFps:    false, // penghitung FPS di pojok layar
   headBob:    true,  // kamera sedikit bergoyang saat berjalan / FOV melebar saat lari
   touch:      'auto',// kontrol layar sentuh: 'auto' | 'on' | 'off'
+  autoFull:   true,  // ponsel: sentuhan pertama menyalakan layar penuh & posisi mendatar
   lang:       'id',  // 'id' | 'en' — berlaku setelah halaman dimuat ulang
   view:       'fp',  // kamera: 'fp' orang pertama | 'tp' orang ketiga (tombol V)
   autoGraphics: true,   // turunkan grafis otomatis bila FPS < 30 selama 5 detik

@@ -70,6 +70,7 @@ css.textContent = `
     border: 1px solid rgba(255,255,255,.18); background: rgba(20,18,30,.62); color: #ece8f5; font-size: 19px; cursor: pointer;
     align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   #phone-btn.show { display: flex; }
+  html.touch #phone-btn { z-index: 16; } /* di atas lapisan sentuh (touch.js), supaya bisa diketuk */
   #phone-btn .badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 4px;
     background: #e0587f; color: #fff; font: 700 11px/18px 'Segoe UI', sans-serif; text-align: center; display: none; }
   #phone-btn.unread .badge { display: block; }

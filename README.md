@@ -233,9 +233,18 @@ dev server dan browser untuk melihat hasilnya.
   A interaksi, X kamera, Y riwayat, B kembali/tutup, Start jeda.
 - **Warna jaket & rambut Cuking** bisa dipilih di Pengaturan.
 - **Dua bahasa**: Indonesia dan English (Pengaturan → Bahasa, atau `?lang=en`).
-- **Kontrol layar sentuh** (`src/touch.js`): joystick (dorong sampai tepi
-  untuk lari), geser untuk melihat, dan tombol interaksi/riwayat/jeda.
+- **Kontrol layar sentuh** (`src/touch.js`): joystick yang tempatnya tetap,
+  tombol lari (ketuk = terus berlari, tahan = lari selama ditahan), geser untuk
+  melihat, dan tombol interaksi/riwayat/jeda.
   Aktif otomatis di ponsel/tablet.
+- **Mode gim di ponsel** (`src/fullscreen.js`): sentuhan pertama setelah link dibuka
+  menyalakan layar penuh dan posisi mendatar (browser melarang situs melakukannya
+  tanpa sentuhan sama sekali). Lewat **Pasang Gim** di layar judul, gim menjadi ikon
+  di layar utama dan berikutnya langsung layar penuh sejak dibuka
+  (`public/manifest.webmanifest`). Safari iPhone tidak mendukung layar penuh untuk
+  situs web, jadi di sana cara kedua ini yang dipakai (Bagikan → Tambah ke Layar
+  Utama); simpanan gim di ikon itu terpisah dari simpanan di Safari. Bisa dimatikan
+  di *Pengaturan → Layar penuh*.
 - **Kualitas grafis** Rendah / Sedang / Tinggi, dipilih otomatis sesuai
   perangkat, plus penghitung FPS opsional untuk uji di perangkat sungguhan:
   `FPS · frame terlambat (ms) · draw call · segitiga · tingkat grafis`. Sudut kamera (orang pertama /
@@ -348,9 +357,8 @@ Angka ambang ada di `RULES` (`src/state.js`).
 | 1 · 2 · 3 | Pilih jawaban |
 | A · S | Mode Auto · mode Skip |
 
-**Layar sentuh:** joystick kiri untuk berjalan (dorong sampai tepi untuk
-berlari), geser layar kanan untuk melihat, ✋ interaksi, ☰ riwayat, ⏸ jeda,
-🎥 ganti kamera.
+**Layar sentuh:** joystick kiri untuk berjalan, 🏃 lari (ketuk atau tahan),
+geser layar untuk melihat, ✋ interaksi, ☰ riwayat, ⏸ jeda, 🎥 ganti kamera.
 Ketuk teks dialog untuk lanjut. Mode ini bisa dipaksa lewat
 *Pengaturan → Kontrol layar sentuh* atau URL `?touch=1`.
 
@@ -389,7 +397,7 @@ Bila browser tidak ditemukan, set `CHROME_PATH` ke lokasi `chrome.exe`/`msedge.e
 | `03-story` | Alur lengkap Babak 1 → Secret End, kantin, kenangan, pencapaian, ringkasan, New Game+ |
 | `04-endings` | Menu jeda, jam & terlambat, checkpoint Lanjutkan, Bad/Best/Bittersweet End, hapus data |
 | `05-language` | Bahasa Inggris dan ganti bahasa lewat Pengaturan |
-| `06-touch` | Joystick jalan/lari, geser untuk melihat, tombol sentuh, petunjuk putar layar |
+| `06-touch` | Joystick tetap di tempatnya, tombol lari (ketuk & tahan), geser untuk melihat, tombol sentuh & HP bisa diketuk, petunjuk putar layar, satu ketukan = layar penuh & mendatar, Pasang Gim (Android & iPhone) |
 | `07-visuals` | Cahaya & jam dinding mengikuti jam cerita, papan tulis per babak, dekorasi + collision, model Cuking, kamera orang ketiga (V), tangan bereaksi, sorotan Best End berdua, efek per tingkat grafis |
 | `08-extras` | Benda yang bisa diperiksa & petunjuk, Buku Harian, Mode Foto, piket, Rara, petak umpet, labirin 3D, sore hujan, musik berlapis, jam berhenti di New Game+, fragmen surat, True End & layar judul |
 | `09-denah` | Audit denah jendela, jendela pindah ke dinding luar, jendela dalam lorong ↔ kelas (lubang berpasangan), sinar tembus kaca ke isi kelas & halaman, atap & teritis, label "Intip"/"Lihat ke luar", halaman disembunyikan di taman |
@@ -566,6 +574,7 @@ fall-in-love-web/
     ├── flow.js              # alur cerita: state machine, interaksi, jam, checkpoint, ending
     ├── input.js             # keyboard
     ├── touch.js             # kontrol layar sentuh
+    ├── fullscreen.js        # mode gim di ponsel: layar penuh, mendatar, pasang di layar utama
     ├── device.js            # deteksi layar sentuh
     ├── i18n.js              # bahasa (Indonesia / English)
     ├── menu.js              # menu jeda, pengaturan, galeri (ending, pencapaian, foto, alur, musik), Pilih Babak, Mode Minigame

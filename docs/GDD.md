@@ -13,7 +13,7 @@ yang berlaku, dan bagaimana sistemnya disusun. Detail teknis per file ada di
 |---|---|
 | Judul | Fall in Love — "Surat dari M" |
 | Genre | Petualangan romantis 3D orang pertama (dating-sim + puzzle ringan) |
-| Platform | Browser desktop (mouse/keyboard, gamepad) dan layar sentuh (ponsel/tablet) |
+| Platform | Browser desktop (mouse/keyboard, gamepad) dan layar sentuh (ponsel/tablet; layar penuh & mendatar sejak sentuhan pertama, bisa dipasang di layar utama) |
 | Durasi | ±20–25 menit sekali tamat; 5 ending mendorong main ulang (New Game+) |
 | Bahasa | Indonesia dan English |
 | Target pemain | Remaja–dewasa muda yang suka cerita pendek, visual novel, dan game santai |
@@ -75,7 +75,7 @@ Waktu" hilang. Tidak ada pengurangan poin.
 
 | Mekanik | Aturan |
 |---|---|
-| Bergerak | Jalan 1,35 m/dtk (sama dengan Mika); tahan Shift lari 4 m/dtk. Joystick sentuh: dorong ke tepi untuk lari |
+| Bergerak | Jalan 1,35 m/dtk (sama dengan Mika); tahan Shift lari 4 m/dtk. Layar sentuh: tombol 🏃 (ketuk = terus berlari, tahan = sementara) |
 | Interaksi (E) | Pintu, benda, tokoh, benda yang bisa diperiksa. Prompt di bawah tengah layar, tidak menutupi tokoh |
 | Dialog | Gaya visual novel: papan nama, efek ketik dengan "suara" per tokoh, Kembali (Q), Riwayat (L), Auto (A), Skip (S, hanya teks yang sudah pernah dibaca) |
 | Pilihan & poin afeksi | Hangat +10, netral +5, dingin 0 (pilihan terakhir: hangat +10, netral 0). Minigame menang +10 / kalah +5; reaksi setelah minigame 0/3/5. Kenangan yang dibawa ke taman +5, piket +2 per tugas, petak umpet +3, bunga bonus labirin +3, kuis +1 per jawaban benar |
@@ -301,7 +301,7 @@ gedung yang bisa dicapai dari halaman.
 |---|---|
 | Keyboard & mouse | W A S D jalan, Shift lari, mouse lihat, E interaksi, V kamera, J buku harian, H HP, M denah, P foto, L riwayat, Esc jeda; dialog: E/Spasi lanjut, Q kembali, 1–3 pilih, A/S auto/skip |
 | Gamepad | Stik kiri jalan (dorong penuh/LT lari), stik kanan lihat, A interaksi, X kamera, Y riwayat, B kembali, Start jeda |
-| Layar sentuh | Joystick kiri, geser layar kanan, tombol ✋ ☰ ⏸ 🎥 |
+| Layar sentuh | Joystick kiri (tempatnya tetap), geser layar untuk melihat, tombol 🏃 ✋ ☰ ⏸ 🎥 |
 
 Pengaturan: bahasa, kualitas grafis, FPS (dengan ms, draw call & tingkat grafis
 untuk uji perangkat), sudut kamera, ukuran & kecepatan teks, kontras tinggi, efek
